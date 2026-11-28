@@ -1,3 +1,4 @@
+import type { Backstage } from "./backstage";
 import type { AtoutKind, Clue, PointKind, Role, RoundResult } from "./engine";
 
 // Ce que le navigateur reçoit du jeu. Le rôle des autres n'y figure qu'une fois démasqués,
@@ -126,6 +127,8 @@ export type MagicView = {
    */
   points: { total: number; lines: PointLineView[]; pending: boolean };
   reveal: RevealRow[] | null;
+  /** Les coulisses de la partie, à la révélation seulement. */
+  backstage: Backstage | null;
 };
 
 /** Résumé pour l'organisation : rien sur les rôles. */

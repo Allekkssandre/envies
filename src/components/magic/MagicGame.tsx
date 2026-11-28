@@ -18,6 +18,7 @@ import {
 } from "@/lib/magic/texts";
 import type { MagicView } from "@/lib/magic/types";
 import { getMagicView, voteMagic } from "@/server/actions/magic";
+import { FLAME_STATE_LABEL } from "@/lib/magic/backstage";
 import { AtoutPanel, FlamePanel, NotebookPanel } from "./Extras";
 import { Flourish, Garland, HollyPin } from "./Decor";
 import { GazetteCard } from "./GazetteCard";
@@ -107,6 +108,7 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
 
         <div className="flex flex-col gap-10">
           {view.reveal ? <Reveal view={view} /> : null}
+          {view.backstage ? <Backstage backstage={view.backstage} /> : null}
           <SuspectPanel view={view} pending={pending} onVote={vote} />
           <FlamePanel view={view} token={token} refresh={refresh} />
           <AtoutPanel view={view} token={token} refresh={refresh} />
@@ -468,6 +470,73 @@ function Reveal({ view }: { view: MagicView }) {
           );
         })}
       </ol>
+    </section>
+  );
+}
+
+/** Les coulisses : ce que chacun a fait dans l'ombre, montré à la révélation. */
+function Backstage({ backstage }: { backstage: NonNullable<MagicView["backstage"]> }) {
+  const list = (names: string[]) =>
+    names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}` : (names[0] ?? "");
+  return (
+    <section
+      aria-label="Les coulisses"
+      data-garland=""
+      data-tone="nuit"
+      className="mg-panel flex flex-col gap-5 px-5 py-6 sm:px-7"
+    >
+      <Garland accent="gold" />
+      <div className="flex flex-col gap-1">
+        <h2 className="mg-title m-0 text-[28px] leading-tight font-normal sm:text-[32px]">Les coulisses</h2>
+        <Flourish />
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="mg-kicker m-0">Les Krampus</p>
+        <p className="m-0 text-[16px] leading-normal">
+          {backstage.krampus.length
+            ? `Tirés au sort dès le début : ${list(backstage.krampus)}.`
+            : "Aucun Krampus au début de la partie."}{" "}
+          {backstage.recruits.length
+            ? `Pendant la Nuit des Krampus, ${list(backstage.recruits)} ${backstage.recruits.length > 1 ? "ont rejoint leurs rangs" : "a rejoint leurs rangs"}.`
+            : ""}
+        </p>
+      </div>
+      {backstage.flamePaths.length ? (
+        <div className="flex flex-col gap-2">
+          <p className="mg-kicker m-0">Le chemin de la flamme</p>
+          <ol className="m-0 flex list-none flex-col gap-2 p-0">
+            {backstage.flamePaths.map((path) => (
+              <li
+                key={path.map((s) => s.name).join(">")}
+                className="rounded-2xl border border-[var(--mg-line)] bg-white/[0.04] px-4 py-3 text-[15px] leading-relaxed"
+              >
+                {path.map((step, i) => (
+                  <span key={step.name}>
+                    {i ? <span aria-hidden="true"> → </span> : null}
+                    {i ? <span className="sr-only">, puis </span> : null}
+                    <strong>{step.name}</strong>{" "}
+                    <span className="text-[var(--mg-soft)]">({FLAME_STATE_LABEL[step.state]})</span>
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-2">
+        <p className="mg-kicker m-0">Les pouvoirs</p>
+        {backstage.atouts.length ? (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {backstage.atouts.map((a) => (
+              <li key={a.text} className="text-[15px] leading-relaxed">
+                {a.text}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0 text-[15px] text-[var(--mg-soft)]">Personne n&apos;a joué de pouvoir.</p>
+        )}
+      </div>
     </section>
   );
 }

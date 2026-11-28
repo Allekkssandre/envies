@@ -221,6 +221,10 @@ test("La Magie de Noël : rôle, désignations, masque qui tombe, gazette, rév�
   await expect(ranking.getByText("Krampus", { exact: true })).toHaveCount(krampus);
   await expect(ranking.getByText("Père Noël", { exact: true })).toHaveCount(8 - krampus);
   await expect(ranking.getByText("points", { exact: true })).toHaveCount(8);
+  // Les coulisses racontent le pouvoir joué en semaine 1.
+  await expect(page.getByRole("region", { name: "Les coulisses" })).toContainText(
+    /Semaine 1, \S+ a (examiné|joué l'Alibi)/,
+  );
   await expect
     .poll(
       async () => (await mails()).filter((m) => emails.includes(m.to) && /révélés$/.test(m.subject)).length,

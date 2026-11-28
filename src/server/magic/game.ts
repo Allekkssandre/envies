@@ -59,6 +59,7 @@ import {
   miracleMagic,
   type Flame,
 } from "@/lib/magic/flame";
+import { buildBackstage } from "@/lib/magic/backstage";
 import { flameMail, gazetteMail, openingMail, revealMail } from "./mail";
 
 // La Magie de Noël côté serveur (docs/14-magie-de-noel.md).
@@ -709,6 +710,7 @@ export async function buildMagicView(
       game.status === "revealed" && Array.isArray(game.reveal)
         ? (game.reveal as unknown as RevealRow[])
         : null,
+    backstage: revealed ? buildBackstage({ players: roster, names, flames, atouts }) : null,
   };
 }
 

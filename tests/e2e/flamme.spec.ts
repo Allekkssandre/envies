@@ -190,6 +190,11 @@ test("La Nuit des Krampus, la flamme et le Miracle de Noël", async ({ page }, i
     timeout: 15_000,
   });
   await expect(page.getByText(/Les bougies ont rallumé la Magie/).first()).toBeVisible();
+  // Les coulisses : les recrues de la Nuit et le chemin de la flamme.
+  const backstage = page.getByRole("region", { name: "Les coulisses" });
+  await expect(backstage).toContainText("Pendant la Nuit des Krampus");
+  await expect(backstage).toContainText("Le chemin de la flamme");
+  await expect(backstage).toContainText(`${receiverName} (bougie allumée)`);
   await expect
     .poll(
       async () => (await mails()).filter((m) => emails.includes(m.to) && /révélés$/.test(m.subject)).length,

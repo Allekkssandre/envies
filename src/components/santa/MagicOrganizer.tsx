@@ -145,7 +145,11 @@ export function MagicOrganizer({
     new Date(magic.startsAt).getTime() + ROUNDS * magic.roundDays * 86_400_000,
   ).toISOString();
   const over = `Partie terminée. ${magic.winner ? `Victoire pour ${CAMP_LABEL[magic.winner]}.` : ""} ${
-    magic.status === "revealed" ? "Rôles et classement révélés." : "Rôles et classement à révéler."
+    magic.status === "revealed"
+      ? "Rôles et classement révélés."
+      : magic.winner
+        ? "Rôles et classement à révéler."
+        : "La Magie s'est éteinte, mais des bougies brûlent : le Miracle de Noël aura lieu quand vous révélerez les rôles."
   }`;
   return (
     <SantaSection

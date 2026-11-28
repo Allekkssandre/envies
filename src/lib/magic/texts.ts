@@ -68,6 +68,17 @@ export type Story = {
 
 /** La gazette racontée : un gros titre, puis quelques phrases. */
 export function gazetteStory(g: Gazette): Story {
+  if (g.end === "miracle") {
+    const lit = g.flames?.lit ?? 0;
+    return {
+      when: "Le soir de la révélation",
+      headline: "Le Miracle de Noël",
+      paragraphs: [
+        `La Magie de Noël s'était éteinte. Mais ${lit > 1 ? `${lit} bougies brûlaient encore` : "une bougie brûlait encore"}, confiées de main en main pendant les dernières semaines.`,
+        `Ce soir, elles ont rallumé la Magie à ${g.after}. Les Pères Noël ont sauvé Noël.`,
+      ],
+    };
+  }
   if (g.round === 0) {
     return {
       when: "Ouverture",
@@ -122,6 +133,7 @@ export function gazetteStory(g: Gazette): Story {
     paragraphs.push(...nightStory(g.night));
     if (!end) headline = "La Nuit des Krampus";
   }
+  if (g.flames) paragraphs.push(flameStory(g));
   return { when: `Semaine ${g.round}`, headline: end ?? headline, paragraphs };
 }
 
@@ -147,11 +159,39 @@ export function nightStory(night: NonNullable<Gazette["night"]>): string[] {
   ];
 }
 
+/** Le bilan de la flamme dans la gazette. */
+export function flameStory(g: Pick<Gazette, "flames" | "night" | "end">): string {
+  const { lit, blown } = g.flames!;
+  if (g.night) {
+    return lit > 1
+      ? `Les lutins ont confié les ${lit} premières flammes. À chacun de les faire passer.`
+      : "Les lutins ont confié la première flamme. À chacun de la faire passer.";
+  }
+  const candles =
+    lit > 1 ? `${lit} bougies brûlent.` : lit === 1 ? "Une bougie brûle." : "Aucune bougie ne brûle.";
+  const blownText =
+    blown > 1
+      ? ` Cette semaine, ${blown} flammes ont été soufflées.`
+      : blown === 1
+        ? " Cette semaine, une flamme a été soufflée."
+        : "";
+  if (g.end === "suspended") {
+    return `${candles}${blownText} Rendez-vous le soir de la révélation.`;
+  }
+  if (g.end)
+    return `${lit > 1 ? `${lit} bougies veillaient` : lit === 1 ? "Une bougie veillait" : "Aucune bougie ne veillait"} sur Noël.`;
+  return `${candles}${blownText}`;
+}
+
 /** Pour le joueur recruté pendant la Nuit des Krampus, sur sa page et dans son mail. */
 export const RECRUITED_TEXT =
   "Cette nuit, les Krampus vous ont recruté. Vous êtes désormais un Krampus : chaque semaine où vous restez caché, vous éteignez de la Magie. Les autres Krampus vous connaissent, et vous les connaissez. Personne d'autre ne le sait.";
 
 export function endText(g: Pick<Gazette, "winner" | "end">): string | null {
+  if (g.end === "suspended") {
+    return "La Magie de Noël s'est éteinte. Pourtant, quelque part, des bougies brûlent encore.";
+  }
+  if (g.end === "miracle") return "Les bougies ont rallumé la Magie. Les Pères Noël ont sauvé Noël.";
   if (g.end === "zero") return "La dernière étincelle s'est éteinte. Les Krampus ont gagné.";
   if (g.end === "all-caught") return "Tous les Krampus sont démasqués. Les Pères Noël ont sauvé Noël.";
   if (g.end === "last-round") return "La Magie a tenu jusqu'au bout. Les Pères Noël ont sauvé Noël.";
@@ -272,3 +312,18 @@ export function atoutResultText(a: {
     ? `Votre alibi vous couvre les semaines ${weeks[0]} et ${weeks[weeks.length - 1]} : pendant ce temps, aucune Loupe ne trouvera rien de suspect chez vous.`
     : `Votre alibi vous couvre la semaine ${a.round} : pendant ce temps, aucune Loupe ne trouvera rien de suspect chez vous.`;
 }
+
+/** La flamme, sur la page du joueur. */
+export const FLAME_TEXT = {
+  none: "Aucune flamme ne vous a encore été confiée. Les lutins murmurent qu'une flamme confiée de main en main peut sauver Noël à la dernière seconde.",
+  received:
+    "Une flamme vous a été confiée. Allumez votre bougie, puis confiez la flamme à quelqu'un en qui vous avez confiance. Les lutins disent que chaque bougie compte.",
+  blowHint:
+    "Ou soufflez-la : elle ne sauvera pas Noël. Mais la gazette dira qu'une flamme s'est éteinte, et la personne qui vous l'a confiée pourrait le deviner.",
+  lit: "Votre bougie brûle. À qui confier la flamme ? Une seule personne, et vous ne saurez pas ce qu'elle en fera.",
+  litAlone: "Votre bougie brûle. Tout le monde a déjà reçu une flamme : la vôtre veille sur Noël.",
+  blown: "Vous avez soufflé la flamme. Elle ne brûlera pour personne.",
+  closed: "La partie est terminée : les flammes ne passent plus de main en main.",
+} as const;
+
+export const flamePassedText = (name: string) => `Votre bougie brûle. Vous avez confié la flamme à ${name}.`;

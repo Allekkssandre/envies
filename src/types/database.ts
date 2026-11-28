@@ -535,6 +535,36 @@ export type Database = {
         }
         Relationships: []
       }
+      magic_flames: {
+        Row: {
+          created_at: string
+          giver: string | null
+          lit_round: number | null
+          participant_id: string
+          passed_to: string | null
+          santa_id: string
+          secret: string
+        }
+        Insert: {
+          created_at?: string
+          giver?: string | null
+          lit_round?: number | null
+          participant_id: string
+          passed_to?: string | null
+          santa_id: string
+          secret: string
+        }
+        Update: {
+          created_at?: string
+          giver?: string | null
+          lit_round?: number | null
+          participant_id?: string
+          passed_to?: string | null
+          santa_id?: string
+          secret?: string
+        }
+        Relationships: []
+      }
       magic_letters: {
         Row: {
           author: string

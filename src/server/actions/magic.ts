@@ -6,6 +6,7 @@ import { MAX_PLAYERS, MIN_PLAYERS } from "@/lib/magic/engine";
 import type { MagicView } from "@/lib/magic/types";
 import { getServiceDb } from "@/server/db/client";
 import {
+  actFlame,
   advanceMagic,
   buildMagicView,
   castVote,
@@ -163,6 +164,31 @@ export async function playAtoutMagic(
     return ok(null);
   } catch (error) {
     logError("playAtoutMagic", error);
+    return fail("INTERNAL", GENERIC_ERROR);
+  }
+}
+
+const flameInput = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("light") }),
+  z.object({ kind: z.literal("blow") }),
+  z.object({ kind: z.literal("pass"), target: z.uuid() }),
+]);
+
+/** La flamme : allumer sa bougie, la souffler (Krampus), ou la confier à quelqu'un. */
+export async function flameMagic(token: string, input: z.input<typeof flameInput>): Promise<Result<null>> {
+  const parsed = flameInput.safeParse(input);
+  const me = await player(token);
+  if (!me || !parsed.success) return fail("VALIDATION", GENERIC_ERROR);
+  try {
+    await advanceMagic(me.santaId);
+    const result = await actFlame(me.santaId, me.id, parsed.data);
+    if (result === "closed") return fail("CONFLICT", "La flamme ne passe plus de main en main.");
+    if (result === "taken")
+      return fail("CONFLICT", "Cette personne vient de recevoir une autre flamme. Choisissez-en une autre.");
+    if (result === "invalid") return fail("VALIDATION", "Ce choix n'est plus possible. Rechargez la page.");
+    return ok(null);
+  } catch (error) {
+    logError("flameMagic", error);
     return fail("INTERNAL", GENERIC_ERROR);
   }
 }

@@ -21,8 +21,27 @@ export type Gazette = {
   certs: boolean;
   /** La Nuit des Krampus : recrues de la nuit, Krampus cachés après elle, Magie projetée. */
   night?: { recruits: number; hidden: number; projection: number };
+  /** Bougies allumées en tout, flammes soufflées cette semaine (après la Nuit des Krampus). */
+  flames?: { lit: number; blown: number };
   winner: Role | null;
-  end: RoundResult["end"];
+  /**
+   * `suspended` : la Magie s'est éteinte alors que des bougies brûlaient, la victoire attend la
+   * révélation. `miracle` : la gazette de la révélation, où les bougies rallument la Magie.
+   */
+  end: RoundResult["end"] | "suspended" | "miracle";
+};
+
+/** La flamme, vue par le joueur. */
+export type FlameView = {
+  state: "none" | "received" | "lit" | "blown";
+  /** À qui le joueur a confié sa flamme. */
+  passedTo: string | null;
+  /** Krampus caché : peut souffler une flamme reçue. */
+  canBlow: boolean;
+  /** Le joueur peut encore agir (partie en cours). */
+  open: boolean;
+  /** À qui la flamme peut être confiée. */
+  targets: { id: string; name: string }[];
 };
 
 export type MagicPlayer = {
@@ -98,6 +117,8 @@ export type MagicView = {
   atout: AtoutView;
   /** Carnet d'enquête : notes du joueur, par identifiant. */
   notes: Record<string, NoteMark>;
+  /** La flamme, après la Nuit des Krampus ; `null` avant. */
+  flame: FlameView | null;
   gazettes: Gazette[];
   /**
    * Points personnels connus du joueur. Pour un Père Noël, le flair sur un joueur dont le rôle

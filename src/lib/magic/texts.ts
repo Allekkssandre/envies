@@ -154,8 +154,8 @@ export function nightStory(night: NonNullable<Gazette["night"]>): string[] {
   const names = night.returned ?? [];
   const returned = names.length
     ? names.length > 1
-      ? `Dans le même temps, les lutins ont rendu leur bonnet rouge à ${names.slice(0, -1).join(", ")} et ${names[names.length - 1]} : ils rejoignent les Pères Noël et reprennent leur place dans la partie.`
-      : `Dans le même temps, les lutins ont rendu son bonnet rouge à ${names[0]} : il rejoint les Pères Noël et reprend sa place dans la partie.`
+      ? `Dans le même temps, les lutins ont rendu leur bonnet rouge à ${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}, de retour parmi les Pères Noël.`
+      : `Dans le même temps, les lutins ont rendu son bonnet rouge à ${names[0]}, de retour parmi les Pères Noël.`
     : null;
   return [
     night.recruits ? `${recruits} ${hidden}` : hidden,

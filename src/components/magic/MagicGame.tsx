@@ -507,7 +507,7 @@ function Backstage({ backstage }: { backstage: NonNullable<MagicView["backstage"
             ? `Pendant la Nuit des Krampus, ${list(backstage.recruits)} ${backstage.recruits.length > 1 ? "ont rejoint leurs rangs" : "a rejoint leurs rangs"}.`
             : ""}{" "}
           {backstage.returned.length
-            ? `Cette même nuit, ${list(backstage.returned)} ${backstage.returned.length > 1 ? "sont revenus" : "est revenu"} du côté des Pères Noël.`
+            ? `Cette même nuit, les lutins ont rendu ${backstage.returned.length > 1 ? "leur" : "son"} bonnet rouge à ${list(backstage.returned)}.`
             : ""}
         </p>
       </div>

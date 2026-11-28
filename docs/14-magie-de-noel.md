@@ -77,6 +77,25 @@ des Pères Noël encore cachés (`nightOfKrampus`, `src/lib/magic/engine.ts`) :
 
 Sans migration : le rôle vit dans le secret chiffré, réécrit par `magic_commit`.
 
+## La flamme et le Miracle
+
+Après la Nuit des Krampus, une flamme circule (`src/lib/magic/flame.ts`, table `magic_flames`) :
+
+- les lutins confient les premières flammes, déjà allumées, aux joueurs épargnés par la Nuit
+  (`NIGHT_SPARED`), sinon à deux Pères Noël tirés au sort. Elles sont créées à la Nuit, ou à la
+  première lecture ou résolution qui suit, pour ne jamais manquer au bilan ;
+- qui reçoit une flamme l'apprend par mail, sans savoir de qui elle vient. Il allume sa bougie,
+  puis la confie à une seule autre personne qui n'en a pas encore eu (jamais un Krampus démasqué) ;
+- un Krampus caché peut souffler une flamme reçue au lieu de l'allumer. Ce choix est chiffré.
+  La gazette annonce chaque semaine le nombre de bougies allumées et de flammes soufflées ;
+- si la Magie tombe à 0 après la Nuit alors qu'au moins une bougie brûle, la partie est
+  suspendue (`end: "suspended"`, statut `over`, sans gagnant). À la révélation, le Miracle de
+  Noël rallume la Magie d'un point par bougie (sans dépasser la Magie de départ), les Pères Noël
+  gagnent, et une dernière gazette (`end: "miracle"`) raconte le Miracle, dans le mail de
+  révélation seulement ;
+- les premières flammes ne peuvent pas être soufflées : avec des joueurs épargnés, le Miracle
+  est assuré.
+
 ## Points personnels et classement
 
 À côté de la Magie, commune à tous, chacun marque des points pour lui. Ils ne changent rien à la Magie ni à la victoire d'un camp. `playerPoints` dans `engine.ts`, semaine par semaine, sur les semaines résolues :

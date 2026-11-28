@@ -1,13 +1,20 @@
 "use client";
 
-import { Search, Sparkles } from "lucide-react";
+import { Flame, Search, Sparkles } from "lucide-react";
 import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ATOUTS, type AtoutKind } from "@/lib/magic/engine";
-import { ATOUT_NAME, ATOUT_TEXT, atoutResultText, clueText } from "@/lib/magic/texts";
+import {
+  ATOUT_NAME,
+  ATOUT_TEXT,
+  FLAME_TEXT,
+  atoutResultText,
+  clueText,
+  flamePassedText,
+} from "@/lib/magic/texts";
 import type { MagicView, NoteMark } from "@/lib/magic/types";
 import type { Result } from "@/server/actions/result";
-import { noteMagic, playAtoutMagic } from "@/server/actions/magic";
+import { flameMagic, noteMagic, playAtoutMagic } from "@/server/actions/magic";
 import { Flourish, Garland, HollyPin } from "./Decor";
 
 // Le facultatif : le pouvoir, le carnet d'enquête.
@@ -340,5 +347,155 @@ export function NotebookPanel({
         })}
       </ul>
     </details>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// La flamme
+// ---------------------------------------------------------------------------
+
+export function FlamePanel({
+  view,
+  token,
+  refresh,
+}: {
+  view: MagicView;
+  token: string;
+  refresh: () => Promise<void>;
+}) {
+  const [pending, act] = useAct(refresh);
+  const [target, setTarget] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<"blow" | "pass" | null>(null);
+  const flame = view.flame;
+  if (!flame) return null;
+  const chosen = flame.targets.find((t) => t.id === target) ?? null;
+  const box =
+    "m-0 rounded-2xl border border-[var(--mg-line)] bg-white/[0.04] px-4 py-3 text-[16px] leading-normal";
+
+  let body: ReactNode;
+  if (flame.state === "none") {
+    body = <p className={soft}>{FLAME_TEXT.none}</p>;
+  } else if (flame.state === "blown") {
+    body = <p className={box}>{FLAME_TEXT.blown}</p>;
+  } else if (flame.state === "lit" && flame.passedTo) {
+    body = <p className={box}>{flamePassedText(flame.passedTo)}</p>;
+  } else if (!flame.open) {
+    body = <p className={box}>{flame.state === "lit" ? FLAME_TEXT.litAlone : FLAME_TEXT.closed}</p>;
+  } else if (flame.state === "received") {
+    body = (
+      <>
+        <p className={box}>{FLAME_TEXT.received}</p>
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            className="mg-btn"
+            disabled={pending}
+            onClick={() => act(() => flameMagic(token, { kind: "light" }))}
+          >
+            Allumer ma bougie
+          </button>
+        </div>
+        {flame.canBlow ? (
+          <div className="flex flex-col gap-2">
+            <p className={soft}>{FLAME_TEXT.blowHint}</p>
+            {confirm === "blow" ? (
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  className="mg-btn"
+                  disabled={pending}
+                  onClick={() =>
+                    act(
+                      () => flameMagic(token, { kind: "blow" }),
+                      () => setConfirm(null),
+                    )
+                  }
+                >
+                  Oui, souffler la flamme
+                </button>
+                <button type="button" className="mg-btn-ghost" onClick={() => setConfirm(null)}>
+                  Annuler
+                </button>
+              </div>
+            ) : (
+              <div>
+                <button type="button" className="mg-btn-ghost" onClick={() => setConfirm("blow")}>
+                  Souffler la flamme
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </>
+    );
+  } else if (!flame.targets.length) {
+    body = <p className={box}>{FLAME_TEXT.litAlone}</p>;
+  } else {
+    body = (
+      <>
+        <p className={box}>{FLAME_TEXT.lit}</p>
+        <ul
+          aria-label="À qui confier la flamme"
+          className="m-0 grid list-none grid-cols-1 gap-2 p-0 min-[420px]:grid-cols-2 xl:grid-cols-3"
+        >
+          {flame.targets.map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                className="mg-suspect w-full"
+                aria-pressed={target === t.id}
+                disabled={pending}
+                onClick={() => {
+                  setTarget(t.id);
+                  setConfirm(null);
+                }}
+              >
+                <span className="mg-avatar" aria-hidden="true">
+                  {t.name.charAt(0)}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{t.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {chosen ? (
+          confirm === "pass" ? (
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                className="mg-btn"
+                disabled={pending}
+                onClick={() =>
+                  act(
+                    () => flameMagic(token, { kind: "pass", target: chosen.id }),
+                    () => {
+                      setConfirm(null);
+                      setTarget(null);
+                    },
+                  )
+                }
+              >
+                Oui, confier la flamme à {chosen.name}
+              </button>
+              <button type="button" className="mg-btn-ghost" onClick={() => setConfirm(null)}>
+                Annuler
+              </button>
+            </div>
+          ) : (
+            <div>
+              <button type="button" className="mg-btn" onClick={() => setConfirm("pass")}>
+                Confier la flamme à {chosen.name}
+              </button>
+            </div>
+          )
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <Panel title="La flamme" tone="velours" icon={<Flame aria-hidden="true" size={22} />}>
+      {body}
+    </Panel>
   );
 }

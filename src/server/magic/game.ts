@@ -7,6 +7,7 @@ import {
   NIGHT_ROUND,
   nightOfKrampus,
   roleAt,
+  shuffle,
   MAX_PLAYERS,
   MIN_PLAYERS,
   assignRoles,
@@ -50,7 +51,15 @@ import { getFreshServiceDb as getServiceDb, type Db } from "@/server/db/client";
 import { decryptSecret, decryptToken, encryptSecret } from "@/server/santa/crypto";
 import { sendMail } from "@/server/santa/mail";
 import type { Json, Tables } from "@/types/database";
-import { gazetteMail, openingMail, revealMail } from "./mail";
+import {
+  FIRST_FLAMES,
+  flameState,
+  flameStats,
+  flameTargets,
+  miracleMagic,
+  type Flame,
+} from "@/lib/magic/flame";
+import { flameMail, gazetteMail, openingMail, revealMail } from "./mail";
 
 // La Magie de Noël côté serveur (docs/14-magie-de-noel.md).
 // L'état avance « à la demande » : chaque lecture résout d'abord ce qui est échu (début de la
@@ -209,6 +218,166 @@ const fakeOptions = (santaId: string, me: string, round: number, roster: Entry[]
   round < ROUNDS ? fakeClueOptions(round + 1, roster, seededRng(`${santaId}:${me}:${round}`)) : [];
 
 // ---------------------------------------------------------------------------
+// La flamme
+// ---------------------------------------------------------------------------
+
+const flameScope = (santaId: string, participantId: string) => `${santaId}:${participantId}:flame`;
+
+/** La flamme circule une fois la Nuit des Krampus passée, si la partie a continué après elle. */
+const flamesOn = (game: Pick<Game, "round" | "status">) =>
+  game.round > NIGHT_ROUND || (game.round === NIGHT_ROUND && game.status === "playing");
+
+async function loadFlames(db: Db, santaId: string): Promise<Flame[]> {
+  const { data } = await db
+    .from("magic_flames")
+    .select("participant_id, giver, lit_round, passed_to, secret")
+    .eq("santa_id", santaId);
+  return (data ?? []).map((row) => {
+    const value = decryptSecret(flameScope(santaId, row.participant_id), row.secret);
+    const blown =
+      typeof value === "object" &&
+      value !== null &&
+      typeof (value as Record<string, unknown>).blown === "number"
+        ? ((value as Record<string, unknown>).blown as number)
+        : null;
+    return {
+      holder: row.participant_id,
+      giver: row.giver,
+      litRound: row.lit_round,
+      blownRound: blown,
+      passedTo: row.passed_to,
+    };
+  });
+}
+
+/**
+ * Les premières flammes, confiées par les lutins : aux joueurs épargnés par la Nuit, sinon à
+ * deux Pères Noël tirés au sort (tirage fixe pour la partie).
+ */
+function firstFlames(santaId: string, roster: readonly Entry[]): string[] {
+  const spared = roster.filter((r) => NIGHT_SPARED.has(r.id) && r.role === "pn");
+  if (spared.length) return spared.map((r) => r.id);
+  const hidden = roster.filter((r) => r.role === "pn" && !r.out);
+  return shuffle(hidden, seededRng(`${santaId}:flame`))
+    .slice(0, FIRST_FLAMES)
+    .map((r) => r.id);
+}
+
+/** Flammes de la partie ; crée les premières si elles manquent encore. */
+async function ensureFlames(db: Db, game: Game, roster: readonly Entry[]): Promise<Flame[]> {
+  if (!flamesOn(game)) return [];
+  const flames = await loadFlames(db, game.santa_id);
+  if (flames.length) return flames;
+  const seeds = firstFlames(game.santa_id, roster);
+  if (!seeds.length) return [];
+  const { error } = await db.from("magic_flames").upsert(
+    seeds.map((id) => ({
+      participant_id: id,
+      santa_id: game.santa_id,
+      giver: null,
+      lit_round: NIGHT_ROUND,
+      secret: encryptSecret(flameScope(game.santa_id, id), {}),
+    })),
+    { onConflict: "participant_id", ignoreDuplicates: true },
+  );
+  if (error) throw new Error(error.message);
+  return loadFlames(db, game.santa_id);
+}
+
+export type FlameInput = { kind: "light" } | { kind: "blow" } | { kind: "pass"; target: string };
+export type FlameResult = "ok" | "closed" | "invalid" | "taken";
+
+/** Allumer sa bougie, souffler la flamme (Krampus) ou la confier à quelqu'un, une fois. */
+export async function actFlame(
+  santaId: string,
+  participantId: string,
+  input: FlameInput,
+): Promise<FlameResult> {
+  const db = getServiceDb();
+  const game = await loadGame(db, santaId);
+  if (!game || game.status !== "playing" || !flamesOn(game)) return "closed";
+  const round = game.round + 1;
+  const roster = await loadRoster(db, santaId);
+  const me = roster.find((r) => r.id === participantId);
+  if (!me || (me.out && me.role === "gr")) return "closed";
+  const flames = await ensureFlames(db, game, roster);
+  const mine = flames.find((f) => f.holder === me.id);
+  if (!mine) return "invalid";
+  const state = flameState(mine);
+
+  if (input.kind === "light") {
+    if (state !== "received") return "invalid";
+    const { data, error } = await db
+      .from("magic_flames")
+      .update({ lit_round: round })
+      .eq("santa_id", santaId)
+      .eq("participant_id", me.id)
+      .is("lit_round", null)
+      .select("participant_id");
+    if (error) throw new Error(error.message);
+    return data?.length ? "ok" : "invalid";
+  }
+
+  if (input.kind === "blow") {
+    if (me.role !== "gr" || state !== "received") return "invalid";
+    const { data, error } = await db
+      .from("magic_flames")
+      .update({ secret: encryptSecret(flameScope(santaId, me.id), { blown: round }) })
+      .eq("santa_id", santaId)
+      .eq("participant_id", me.id)
+      .is("lit_round", null)
+      .select("participant_id");
+    if (error) throw new Error(error.message);
+    return data?.length ? "ok" : "invalid";
+  }
+
+  if (state !== "lit" || mine.passedTo) return "invalid";
+  if (!flameTargets(roster, flames, me.id).includes(input.target)) return "invalid";
+  const { data: claimed, error: claimError } = await db
+    .from("magic_flames")
+    .update({ passed_to: input.target })
+    .eq("santa_id", santaId)
+    .eq("participant_id", me.id)
+    .is("passed_to", null)
+    .not("lit_round", "is", null)
+    .select("participant_id");
+  if (claimError) throw new Error(claimError.message);
+  if (!claimed?.length) return "invalid";
+  const { error } = await db.from("magic_flames").insert({
+    participant_id: input.target,
+    santa_id: santaId,
+    giver: me.id,
+    secret: encryptSecret(flameScope(santaId, input.target), {}),
+  });
+  if (error) {
+    // Quelqu'un d'autre vient de lui confier une flamme : la mienne reste à confier.
+    await db
+      .from("magic_flames")
+      .update({ passed_to: null })
+      .eq("santa_id", santaId)
+      .eq("participant_id", me.id);
+    if (error.code === "23505") return "taken";
+    throw new Error(error.message);
+  }
+  schedule(() => mailFlame(santaId, input.target));
+  return "ok";
+}
+
+async function mailFlame(santaId: string, participantId: string): Promise<void> {
+  const db = getServiceDb();
+  const [{ data: santa }, roster] = await Promise.all([
+    db.from("santas").select("title").eq("id", santaId).maybeSingle(),
+    loadRoster(db, santaId),
+  ]);
+  const p = roster.find((r) => r.id === participantId);
+  if (!santa || !p) return;
+  const result = await sendMail(
+    flameMail(p.email, p.firstName, { title: santa.title, url: personalUrl(santaId, p) }),
+  );
+  if (!result.ok) console.error("magic mail", p.id, result.error);
+}
+
+// ---------------------------------------------------------------------------
 // Déroulé automatique
 // ---------------------------------------------------------------------------
 
@@ -258,6 +427,20 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
     players.push({ id, secret: encryptSecret(scope(game.santa_id, id), { role: "gr", since: round + 1 }) });
   }
 
+  // La flamme : les premières flammes à la Nuit, puis le bilan de chaque semaine. Si la Magie
+  // s'éteint alors que des bougies brûlent, la partie est suspendue jusqu'au Miracle (révélation).
+  const seeds = night && recruits.size ? firstFlames(game.santa_id, next) : [];
+  const flames =
+    seeds.length > 0
+      ? { lit: seeds.length, blown: 0 }
+      : round > NIGHT_ROUND
+        ? // Crée les premières flammes si personne n'est passé depuis la Nuit : elles comptent.
+          flameStats(await ensureFlames(db, game, roster), round)
+        : null;
+  const suspended = res.end === "zero" && round > NIGHT_ROUND && (flames?.lit ?? 0) > 0;
+  const end: Gazette["end"] = suspended ? "suspended" : res.end;
+  const winner = suspended ? null : res.winner;
+
   const gazette: Gazette = {
     round,
     before: res.before,
@@ -272,14 +455,16 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
     ...(night && recruits.size
       ? { night: { recruits: recruits.size, hidden: night.hidden, projection: night.projection } }
       : {}),
-    winner: res.winner,
-    end: res.end,
+    ...(flames ? { flames } : {}),
+    winner,
+    end,
   };
-  await commit(db, game, {
-    game: { magic: res.after, round, ...(res.end ? { status: "over", winner: res.winner! } : {}) },
+  const done = await commit(db, game, {
+    game: { magic: res.after, round, ...(end ? { status: "over", ...(winner ? { winner } : {}) } : {}) },
     players,
     round: { round, data: gazette as unknown as Json },
   });
+  if (done && seeds.length) await ensureFlames(db, { ...game, round, status: "playing" }, next);
 }
 
 /**
@@ -379,16 +564,27 @@ export async function sendPendingMails(santaId: string): Promise<void> {
     .eq("santa_id", santaId)
     .eq("status", "revealed")
     .is("reveal_mailed_at", null)
-    .select("winner, reveal")
+    .select("winner, reveal, magic, round")
     .maybeSingle();
   if (reveal) {
+    const { data: miracleRow } = await db
+      .from("magic_rounds")
+      .select("data")
+      .eq("santa_id", santaId)
+      .eq("round", reveal.round + 1)
+      .maybeSingle();
+    const miracleGazette = miracleRow?.data as unknown as Gazette | undefined;
+    const miracle =
+      miracleGazette?.end === "miracle"
+        ? { lit: miracleGazette.flames?.lit ?? 0, magic: reveal.magic }
+        : null;
     const rows = Array.isArray(reveal.reveal) ? (reveal.reveal as unknown as RevealRow[]) : [];
     const podium = rows
       .filter((r) => typeof r.points === "number")
       .slice(0, 3)
       .map((r) => ({ name: r.name, points: r.points! }));
     await mailEveryone(db, santaId, (p, url, title) =>
-      revealMail(p.email, p.firstName, { title, url, winner: reveal.winner as Role | null, podium }),
+      revealMail(p.email, p.firstName, { title, url, winner: reveal.winner as Role | null, podium, miracle }),
     );
   }
 }
@@ -429,6 +625,8 @@ export async function buildMagicView(
   const myLines = (playerPoints(roster, history).get(me.id) ?? []).filter(
     (l) => revealed || me.role === "gr" || l.kind !== "flair" || (l.target && outIds.has(l.target)),
   );
+  const flames = await ensureFlames(db, game, roster);
+  const myFlame = flames.find((f) => f.holder === me.id) ?? null;
   const mine = atouts.find((a) => a.participantId === participantId);
   let atout: AtoutView;
   if (mine) {
@@ -487,6 +685,15 @@ export async function buildMagicView(
     },
     atout,
     notes: Object.fromEntries((notes ?? []).map((n) => [n.target, n.mark as NoteMark])),
+    flame: flamesOn(game)
+      ? {
+          state: myFlame ? flameState(myFlame) : "none",
+          passedTo: myFlame?.passedTo ? (names.get(myFlame.passedTo) ?? null) : null,
+          canBlow: me.role === "gr" && !me.out,
+          open: playing && !(me.out && me.role === "gr"),
+          targets: flameTargets(roster, flames, me.id).map((id) => ({ id, name: names.get(id)! })),
+        }
+      : null,
     gazettes: (gazettes ?? []).map((g) => g.data as unknown as Gazette),
     points: {
       total: pointTotal(myLines),
@@ -794,7 +1001,50 @@ export async function revealMagic(santaId: string): Promise<boolean> {
         };
       })
       .sort((a, b) => b.points - a.points || b.flair - a.flair || a.name.localeCompare(b.name, "fr"));
-    if (await commit(db, game, { game: { status: "revealed", reveal: rows as unknown as Json } })) {
+    // Le Miracle : la Magie s'était éteinte alors que des bougies brûlaient encore.
+    const { data: last } = await db
+      .from("magic_rounds")
+      .select("data")
+      .eq("santa_id", santaId)
+      .eq("round", game.round)
+      .maybeSingle();
+    const suspended = (last?.data as unknown as Gazette | undefined)?.end === "suspended";
+    const lit = suspended ? flameStats(await loadFlames(db, santaId), 0).lit : 0;
+    const relit = miracleMagic(lit, game.start_magic);
+    const miracle: Gazette | null = suspended
+      ? {
+          round: game.round + 1,
+          before: game.magic,
+          after: relit,
+          accusation: 0,
+          sabotage: 0,
+          unmasked: null,
+          missed: null,
+          votes: [],
+          clue: null,
+          certs: false,
+          flames: { lit, blown: 0 },
+          winner: "pn",
+          end: "miracle",
+        }
+      : null;
+    const committed = await commit(db, game, {
+      game: {
+        status: "revealed",
+        reveal: rows as unknown as Json,
+        ...(miracle ? { magic: relit, winner: "pn" } : {}),
+      },
+      ...(miracle ? { round: { round: miracle.round, data: miracle as unknown as Json } } : {}),
+    });
+    if (committed) {
+      // Le Miracle est raconté dans le mail de révélation : pas de gazette à part.
+      if (miracle) {
+        await db
+          .from("magic_rounds")
+          .update({ mailed_at: new Date().toISOString() })
+          .eq("santa_id", santaId)
+          .eq("round", miracle.round);
+      }
       schedule(() => sendPendingMails(santaId));
       return true;
     }

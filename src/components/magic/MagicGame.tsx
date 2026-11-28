@@ -18,7 +18,7 @@ import {
 } from "@/lib/magic/texts";
 import type { MagicView } from "@/lib/magic/types";
 import { getMagicView, voteMagic } from "@/server/actions/magic";
-import { AtoutPanel, NotebookPanel } from "./Extras";
+import { AtoutPanel, FlamePanel, NotebookPanel } from "./Extras";
 import { Flourish, Garland, HollyPin } from "./Decor";
 import { GazetteCard } from "./GazetteCard";
 import { MagicGlobe } from "./MagicGlobe";
@@ -108,6 +108,7 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
         <div className="flex flex-col gap-10">
           {view.reveal ? <Reveal view={view} /> : null}
           <SuspectPanel view={view} pending={pending} onVote={vote} />
+          <FlamePanel view={view} token={token} refresh={refresh} />
           <AtoutPanel view={view} token={token} refresh={refresh} />
           <ScorePanel view={view} />
           {latest ? (

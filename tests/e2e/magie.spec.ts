@@ -208,8 +208,18 @@ test("La Magie de Noël : rôle, désignations, masque qui tombe, gazette, rév�
   await page.goto(paths[3]!);
   const ranking = page.getByRole("region", { name: "Classement général" });
   await expect(ranking.getByRole("listitem")).toHaveCount(8);
-  await expect(ranking.getByText("Krampus", { exact: true })).toHaveCount(2);
-  await expect(ranking.getByText("Père Noël", { exact: true })).toHaveCount(6);
+  // La Nuit des Krampus (fin de la semaine 3) a recruté des Pères Noël, si la partie y est arrivée.
+  const { data: third } = await db
+    .from("magic_rounds")
+    .select("data")
+    .eq("santa_id", santaId)
+    .eq("round", 3)
+    .maybeSingle();
+  const night = (third?.data as { night?: { recruits: number }; end: string | null } | undefined) ?? null;
+  if (night && !night.end) expect(night.night?.recruits ?? 0).toBeGreaterThanOrEqual(1);
+  const krampus = 2 + (night?.night?.recruits ?? 0);
+  await expect(ranking.getByText("Krampus", { exact: true })).toHaveCount(krampus);
+  await expect(ranking.getByText("Père Noël", { exact: true })).toHaveCount(8 - krampus);
   await expect(ranking.getByText("points", { exact: true })).toHaveCount(8);
   await expect
     .poll(

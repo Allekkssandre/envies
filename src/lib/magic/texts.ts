@@ -118,8 +118,38 @@ export function gazetteStory(g: Gazette): Story {
       "Les lutins ont confié à chaque Père Noël le nom d'un joueur qui n'est pas un Krampus. Regardez sous votre carte.",
     );
   }
+  if (g.night) {
+    paragraphs.push(...nightStory(g.night));
+    if (!end) headline = "La Nuit des Krampus";
+  }
   return { when: `Semaine ${g.round}`, headline: end ?? headline, paragraphs };
 }
+
+/** La Nuit des Krampus, racontée dans la gazette de la semaine où elle tombe. */
+export function nightStory(night: NonNullable<Gazette["night"]>): string[] {
+  const recruits =
+    night.recruits > 1
+      ? `Cette nuit, les Krampus ont frappé aux portes. ${night.recruits} Pères Noël ont cédé et rejoint leurs rangs en secret.`
+      : "Cette nuit, les Krampus ont frappé aux portes. Un Père Noël a cédé et rejoint leurs rangs en secret.";
+  const hidden =
+    night.hidden > 1
+      ? `Ils sont désormais ${night.hidden} à se cacher parmi vous.`
+      : "Un seul Krampus se cache désormais parmi vous.";
+  const projection =
+    night.projection <= 0
+      ? "À ce rythme, si personne ne les démasque, la Magie de Noël s'éteindra avant la fin de la partie."
+      : `À ce rythme, si personne ne les démasque, il ne restera que ${points(night.projection)} de Magie à la fin de la partie.`;
+  return [
+    `${recruits} ${hidden}`,
+    projection,
+    "Les secrets des lutins disaient vrai quand ils ont été donnés. Depuis, certains ont changé de camp.",
+    "Les lutins murmurent pourtant qu'une flamme confiée de main en main peut sauver Noël à la dernière seconde.",
+  ];
+}
+
+/** Pour le joueur recruté pendant la Nuit des Krampus, sur sa page et dans son mail. */
+export const RECRUITED_TEXT =
+  "Cette nuit, les Krampus vous ont recruté. Vous êtes désormais un Krampus : chaque semaine où vous restez caché, vous éteignez de la Magie. Les autres Krampus vous connaissent, et vous les connaissez. Personne d'autre ne le sait.";
 
 export function endText(g: Pick<Gazette, "winner" | "end">): string | null {
   if (g.end === "zero") return "La dernière étincelle s'est éteinte. Les Krampus ont gagné.";

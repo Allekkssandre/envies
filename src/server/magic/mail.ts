@@ -1,6 +1,6 @@
 import "server-only";
 import type { Role } from "@/lib/magic/engine";
-import { clueText, endText, formatMoment, gazetteStory } from "@/lib/magic/texts";
+import { RECRUITED_TEXT, clueText, endText, formatMoment, gazetteStory } from "@/lib/magic/texts";
 import type { Gazette } from "@/lib/magic/types";
 import type { Mail } from "@/server/santa/mail";
 
@@ -92,7 +92,7 @@ export function openingMail(
 export function gazetteMail(
   to: string,
   firstName: string,
-  c: { title: string; url: string | null; gazette: Gazette },
+  c: { title: string; url: string | null; gazette: Gazette; recruited?: boolean },
 ): Mail {
   const story = gazetteStory(c.gazette);
   const end = endText(c.gazette);
@@ -105,6 +105,7 @@ export function gazetteMail(
     kicker: `La Gazette du Pôle Nord · ${story.when}`,
     heading: story.headline,
     blocks: [
+      ...(c.recruited ? [{ kind: "clue" as const, label: "Votre rôle a changé", text: RECRUITED_TEXT }] : []),
       ...story.paragraphs.map((text) => ({ kind: "p" as const, text })),
       {
         kind: "p" as const,

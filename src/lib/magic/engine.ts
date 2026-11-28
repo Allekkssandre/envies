@@ -20,6 +20,8 @@ export const WRONG_LOSS = 1;
 export const SABOTAGE = 1;
 /** Les secrets personnels sont distribués à la fin de cette semaine. */
 export const CERT_ROUND = 2;
+/** La Nuit des Krampus : à la fin de cette semaine, les Krampus recrutent en secret. */
+export const NIGHT_ROUND = 3;
 
 export function grinchCount(players: number): number {
   return Math.max(1, Math.floor((players + 2) / 4));
@@ -61,7 +63,15 @@ export function assignRoles(ids: readonly string[], rng: Rng): Map<string, Role>
   return new Map(shuffle(ids, rng).map((id, i) => [id, i < grinchs ? "gr" : "pn"] as const));
 }
 
-export type Player = { id: string; role: Role; out: boolean };
+/**
+ * `since` : première semaine jouée avec le rôle actuel, pour un Père Noël recruté par les
+ * Krampus. Avant elle, il était Père Noël. Absent : le même rôle depuis le début.
+ */
+export type Player = { id: string; role: Role; out: boolean; since?: number | null };
+
+/** Rôle d'un joueur pendant la semaine `round`. */
+export const roleAt = (p: { role: Role; since?: number | null }, round: number): Role =>
+  p.since && round < p.since ? "pn" : p.role;
 export type Vote = { voter: string; target: string };
 
 /** Peut désigner : tout le monde, sauf un Krampus déjà démasqué. */
@@ -400,6 +410,44 @@ export function fakeClueOptions(week: number, people: readonly (Person & Player)
 }
 
 // ---------------------------------------------------------------------------
+// La Nuit des Krampus
+// ---------------------------------------------------------------------------
+
+export type Night = {
+  /** Pères Noël recrutés, devenus Krampus à partir de la semaine suivante. */
+  recruits: string[];
+  /** Krampus cachés après la nuit. */
+  hidden: number;
+  /** Magie restante à la fin de la partie si personne n'est démasqué d'ici là. */
+  projection: number;
+};
+
+/**
+ * Fin de la semaine `round` (NIGHT_ROUND) : les Krampus recrutent juste assez de Pères Noël
+ * cachés pour que, sans démasquage, la Magie `magic` s'éteigne d'ici la dernière semaine.
+ * Au moins un recrue, au plus la moitié des Pères Noël qui peuvent l'être ; `spared` ne
+ * l'est jamais.
+ */
+export function nightOfKrampus(
+  players: readonly Player[],
+  magic: number,
+  round: number,
+  spared: ReadonlySet<string>,
+  rng: Rng,
+): Night {
+  const remaining = Math.max(1, ROUNDS - round);
+  const hiddenBefore = players.filter((p) => p.role === "gr" && !p.out).length;
+  const candidates = players.filter((p) => p.role === "pn" && !p.out && !spared.has(p.id));
+  const needed = Math.ceil(magic / (SABOTAGE * remaining));
+  const count = Math.min(Math.floor(candidates.length / 2), Math.max(1, needed - hiddenBefore));
+  const recruits = shuffle(candidates, rng)
+    .slice(0, count)
+    .map((p) => p.id);
+  const hidden = hiddenBefore + recruits.length;
+  return { recruits, hidden, projection: Math.max(0, magic - hidden * SABOTAGE * remaining) };
+}
+
+// ---------------------------------------------------------------------------
 // Points personnels et classement (sans effet sur la Magie)
 // ---------------------------------------------------------------------------
 
@@ -427,7 +475,7 @@ export type PointLine = { kind: PointKind; round: number; points: number; target
  * démasqué, `null` s'il ne l'a pas été.
  */
 export function playerPoints(
-  players: readonly { id: string; role: Role; outRound: number | null }[],
+  players: readonly { id: string; role: Role; outRound: number | null; since?: number | null }[],
   rounds: readonly { round: number; votes: readonly Vote[] }[],
 ): Map<string, PointLine[]> {
   const out = new Map<string, PointLine[]>(players.map((p) => [p.id, []]));
@@ -443,18 +491,21 @@ export function playerPoints(
       const voter = byId.get(v.voter);
       const target = byId.get(v.target);
       if (!voter || !target || voter.id === target.id || seen.has(voter.id)) continue;
-      if (!inGame(target, round) || (voter.role === "gr" && !inGame(voter, round))) continue;
+      // Rôles de la semaine : un Père Noël recruté plus tard l'était encore.
+      const voterRole = roleAt(voter, round);
+      const targetRole = roleAt(target, round);
+      if (!inGame(target, round) || (voterRole === "gr" && !inGame(voter, round))) continue;
       seen.add(voter.id);
-      if (voter.role === "pn") {
-        if (target.role === "gr") add(voter.id, "flair", round, target.id);
+      if (voterRole === "pn") {
+        if (targetRole === "gr") add(voter.id, "flair", round, target.id);
         if (unmasked?.id === target.id)
-          add(voter.id, target.role === "gr" ? "catch" : "wrong", round, target.id);
-      } else if (unmasked?.id === target.id && target.role === "pn") {
+          add(voter.id, targetRole === "gr" ? "catch" : "wrong", round, target.id);
+      } else if (unmasked?.id === target.id && targetRole === "pn") {
         add(voter.id, "scheme", round, target.id);
       }
     }
     for (const p of players) {
-      if (p.role === "gr" && inGame(p, round))
+      if (roleAt(p, round) === "gr" && inGame(p, round))
         add(p.id, p.outRound === round ? "caught" : "camouflage", round);
     }
   }

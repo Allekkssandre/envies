@@ -117,7 +117,9 @@ export function gazetteMail(
       ...story.paragraphs.map((text) => ({ kind: "p" as const, text })),
       {
         kind: "p" as const,
-        text: `La Magie de Noël passe de ${c.gazette.before} à ${c.gazette.after}.`,
+        text: c.gazette.dark
+          ? "La Magie de Noël reste éteinte."
+          : `La Magie de Noël passe de ${c.gazette.before} à ${c.gazette.after}.`,
       },
       ...(c.gazette.clue ? [{ kind: "clue" as const, text: clueText(c.gazette.clue) }] : []),
       ...(c.gazette.votes.length

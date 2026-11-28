@@ -96,14 +96,18 @@ export function gazetteStory(g: Gazette): Story {
   if (g.unmasked?.role === "gr") {
     headline = "Un Krampus démasqué";
     paragraphs.push(
-      g.accusation > 0
-        ? `Le masque de ${g.unmasked.name} est tombé : c'était bien un Krampus. Il ne pourra plus éteindre de Magie, et la Magie reprend des couleurs (+${g.accusation}).`
-        : `Le masque de ${g.unmasked.name} est tombé : c'était bien un Krampus. Il ne pourra plus éteindre de Magie.`,
+      g.dark
+        ? `Le masque de ${g.unmasked.name} est tombé : c'était bien un Krampus.`
+        : g.accusation > 0
+          ? `Le masque de ${g.unmasked.name} est tombé : c'était bien un Krampus. Il ne pourra plus éteindre de Magie, et la Magie reprend des couleurs (+${g.accusation}).`
+          : `Le masque de ${g.unmasked.name} est tombé : c'était bien un Krampus. Il ne pourra plus éteindre de Magie.`,
     );
   } else if (g.unmasked) {
     headline = "Erreur sur la personne";
     paragraphs.push(
-      `Le masque de ${g.unmasked.name} est tombé, mais c'était un Père Noël. Cette erreur coûte de la Magie (−${-g.accusation || WRONG_LOSS}).`,
+      g.dark
+        ? `Le masque de ${g.unmasked.name} est tombé, mais c'était un Père Noël.`
+        : `Le masque de ${g.unmasked.name} est tombé, mais c'était un Père Noël. Cette erreur coûte de la Magie (−${-g.accusation || WRONG_LOSS}).`,
     );
   } else if (g.missed === "tie") {
     headline = "Les avis sont partagés";
@@ -133,6 +137,10 @@ export function gazetteStory(g: Gazette): Story {
     paragraphs.push(...nightStory(g.night));
     if (!end) headline = "La Nuit des Krampus";
   }
+  if (g.held) {
+    paragraphs.push(HELD_TEXT);
+    headline = "La Magie de Noël s'est éteinte";
+  }
   if (g.flames) paragraphs.push(flameStory(g));
   return { when: `Semaine ${g.round}`, headline: end ?? headline, paragraphs };
 }
@@ -157,8 +165,10 @@ export function nightStory(night: NonNullable<Gazette["night"]>): string[] {
       ? `Dans le même temps, les lutins ont rendu leur bonnet rouge à ${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}, de retour parmi les Pères Noël.`
       : `Dans le même temps, les lutins ont rendu son bonnet rouge à ${names[0]}, de retour parmi les Pères Noël.`
     : null;
+  const drain = night.drain ? `En partant, les Krampus ont emporté ${points(night.drain)} de Magie.` : null;
   return [
     night.recruits ? `${recruits} ${hidden}` : hidden,
+    ...(drain ? [drain] : []),
     ...(returned ? [returned] : []),
     projection,
     "Les secrets des lutins disaient vrai quand ils ont été donnés. Depuis, certains ont changé de camp.",
@@ -189,6 +199,14 @@ export function flameStory(g: Pick<Gazette, "flames" | "night" | "end">): string
     return `${lit > 1 ? `${lit} bougies veillaient` : lit === 1 ? "Une bougie veillait" : "Aucune bougie ne veillait"} sur Noël.`;
   return `${candles}${blownText}`;
 }
+
+/** Dans la gazette de la semaine où la Magie s'éteint après la Nuit, des bougies brûlant encore. */
+export const HELD_TEXT =
+  "La Magie de Noël s'est éteinte. Pourtant, quelque part, des bougies brûlent encore : tant qu'elles veillent, la partie continue jusqu'à la dernière semaine. Désignez toujours, chaque Krampus démasqué compte pour le classement, et gardez vos flammes allumées.";
+
+/** Sur la page, pendant une semaine jouée Magie éteinte. */
+export const DARK_TEXT =
+  "La Magie de Noël s'est éteinte, mais des bougies brûlent encore : la partie continue jusqu'à la dernière semaine. Vos désignations comptent toujours pour le classement.";
 
 /** Pour le joueur recruté pendant la Nuit des Krampus, sur sa page et dans son mail. */
 export const RETURNED_TEXT =

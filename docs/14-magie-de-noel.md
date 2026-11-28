@@ -75,6 +75,13 @@ des Pères Noël encore cachés (`nightOfKrampus`, `src/lib/magic/engine.ts`) :
   glisse la rumeur de la flamme. Chaque recrue reçoit en plus, dans son mail et sur sa page, le
   texte `RECRUITED_TEXT`.
 
+En partant, les Krampus emportent de la Magie (`nightMagic`) : elle tombe à 2 × (Krampus cachés
+après la Nuit) − 4, au moins 1, jamais plus haut qu'avant. Avec deux semaines à jouer, c'est le
+niveau où la Magie ne tient qu'en démasquant un Krampus en semaine 4 puis un autre en semaine 5 ;
+toute autre issue l'éteint, et la flamme décide. La gazette l'annonce (`night.drain`, « En
+partant, les Krampus ont emporté N points de Magie ») et `after` est la Magie après la Nuit.
+Exception voulue par l'organisation au score de la Magie, testée dans `night.test.ts`.
+
 La même nuit, chaque Krampus démasqué revient en jeu, Père Noël :
 
 - son secret devient `{ role: "pn", since: 4, caught }`, `caught` étant la semaine de son
@@ -104,7 +111,11 @@ Après la Nuit des Krampus, une flamme circule (`src/lib/magic/flame.ts`, table 
   puis la confie à une seule autre personne qui n'en a pas encore eu (jamais un Krampus démasqué) ;
 - un Krampus caché peut souffler une flamme reçue au lieu de l'allumer. Ce choix est chiffré.
   La gazette annonce chaque semaine le nombre de bougies allumées et de flammes soufflées ;
-- si la Magie tombe à 0 après la Nuit alors qu'au moins une bougie brûle, la partie est
+- si la Magie tombe à 0 avant la dernière semaine alors qu'au moins une bougie brûle, la partie
+  continue, Magie éteinte (`held` dans la gazette, `HELD_TEXT`, puis `DARK_TEXT` sous la boule) :
+  on désigne toujours, les démasquages ne comptent plus que pour les points, sans sabotage ni
+  gain (`resolveRound` avec `dark`, gazette `dark`) ;
+- si la Magie est à 0 à la fin de la dernière semaine alors qu'au moins une bougie brûle, la partie est
   suspendue (`end: "suspended"`, statut `over`, sans gagnant). À la révélation, le Miracle de
   Noël rallume la Magie d'un point par bougie (sans dépasser la Magie de départ), les Pères Noël
   gagnent, et une dernière gazette (`end: "miracle"`) raconte le Miracle, dans le mail de

@@ -5,6 +5,7 @@ import {
   ATOUTS,
   CERT_ROUND,
   NIGHT_ROUND,
+  nightMagic,
   nightOfKrampus,
   inGameAt,
   roleAt,
@@ -28,6 +29,7 @@ import {
   threshold,
   validVotes,
   ROUNDS,
+  SABOTAGE,
   alibiWeeks,
   type AtoutKind,
   type Clue,
@@ -405,12 +407,15 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
     .eq("santa_id", game.santa_id)
     .eq("round", round);
   const votes = validVotes(roster, rows ?? []);
+  // La Magie s'est éteinte après la Nuit, des bougies brûlant encore : la partie continue.
+  const dark = game.magic <= 0 && round > NIGHT_ROUND;
   const res = resolveRound({
     round,
     magic: game.magic,
     startMagic: game.start_magic,
     players: roster,
     votes,
+    dark,
   });
   const { top, leaders } = tally(roster, votes);
   const names = displayNames(roster);
@@ -434,6 +439,9 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
       ? nightOfKrampus(after, res.after, round, NIGHT_SPARED, randomInt)
       : null;
   const recruits = new Set(night?.recruits ?? []);
+  // En partant, les Krampus emportent de la Magie (docs/14-magie-de-noel.md § La Nuit des Krampus).
+  const magic = night ? nightMagic(res.after, night.hidden) : res.after;
+  const projection = night ? Math.max(0, magic - night.hidden * SABOTAGE * (ROUNDS - round)) : 0;
   // La même nuit, les Krampus démasqués reviennent en jeu, Pères Noël. Annoncé dans la gazette.
   const returned = night ? after.filter((p) => p.out && p.role === "gr") : [];
   const back = new Map(returned.map((p) => [p.id, p.outRound!]));
@@ -464,37 +472,43 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
         ? // Crée les premières flammes si personne n'est passé depuis la Nuit : elles comptent.
           flameStats(await ensureFlames(db, game, roster), round)
         : null;
-  const suspended = res.end === "zero" && round > NIGHT_ROUND && (flames?.lit ?? 0) > 0;
-  const end: Gazette["end"] = suspended ? "suspended" : res.end;
-  const winner = suspended ? null : res.winner;
+  // Avant la dernière semaine, elle continue, Magie éteinte, jusqu'à la dernière semaine.
+  const candles = res.end === "zero" && round > NIGHT_ROUND && (flames?.lit ?? 0) > 0;
+  const held = candles && !dark && round < ROUNDS;
+  const suspended = candles && !held;
+  const end: Gazette["end"] = held ? null : suspended ? "suspended" : res.end;
+  const winner = held || suspended ? null : res.winner;
 
   const gazette: Gazette = {
     round,
     before: res.before,
-    after: res.after,
+    after: magic,
     accusation: res.accusation,
     sabotage: res.sabotage,
     unmasked: res.unmasked ? { name: names.get(res.unmasked)!, role: res.unmaskedRole! } : null,
     missed: res.unmasked ? null : top === 0 ? "none" : leaders.length > 1 ? "tie" : "threshold",
     votes: votes.map((v) => ({ voter: names.get(v.voter)!, target: names.get(v.target)! })),
-    clue: res.end ? null : (fake ?? makeClue(round + 1, next, randomInt)),
+    clue: end ? null : (fake ?? makeClue(round + 1, next, randomInt)),
     certs: Boolean(certs?.size),
-    ...(night && (recruits.size || returned.length)
+    ...(night
       ? {
           night: {
             recruits: recruits.size,
             hidden: night.hidden,
-            projection: night.projection,
+            projection,
+            drain: res.after - magic,
             ...(returned.length ? { returned: returned.map((p) => names.get(p.id)!) } : {}),
           },
         }
       : {}),
     ...(flames ? { flames } : {}),
+    ...(held ? { held: true } : {}),
+    ...(dark ? { dark: true } : {}),
     winner,
     end,
   };
   const done = await commit(db, game, {
-    game: { magic: res.after, round, ...(end ? { status: "over", ...(winner ? { winner } : {}) } : {}) },
+    game: { magic, round, ...(end ? { status: "over", ...(winner ? { winner } : {}) } : {}) },
     players,
     round: { round, data: gazette as unknown as Json },
   });

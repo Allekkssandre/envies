@@ -171,8 +171,14 @@ test("La Nuit des Krampus : un Krampus démasqué revient en Père Noël", async
     .eq("santa_id", santaId)
     .eq("round", 3)
     .single();
-  const night = (third!.data as { night: { returned?: string[]; hidden: number; recruits: number } }).night;
+  const data = third!.data as {
+    after: number;
+    night: { returned?: string[]; hidden: number; recruits: number; drain?: number };
+  };
+  const night = data.night;
   expect(night.returned).toEqual([name]);
+  // En partant, les Krampus emportent de la Magie : 2 × cachés − 4, jamais plus haut qu'avant.
+  expect(data.after).toBe(Math.min(data.after + (night.drain ?? 0), Math.max(1, 2 * night.hidden - 4)));
   // L'autre Krampus, toujours caché, et les recrues.
   expect(night.hidden).toBe(1 + night.recruits);
   const after = await secrets(santaId);

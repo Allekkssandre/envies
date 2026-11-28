@@ -22,7 +22,12 @@ export type Gazette = {
   certs: boolean;
   /** La Nuit des Krampus : recrues de la nuit, Krampus cachés après elle, Magie projetée. */
   /** `returned` : Krampus démasqués revenus en jeu, Pères Noël, cette nuit-là. */
-  night?: { recruits: number; hidden: number; projection: number; returned?: string[] };
+  /** `drain` : Magie emportée par les Krampus cette nuit-là, déjà retirée de `after`. */
+  night?: { recruits: number; hidden: number; projection: number; returned?: string[]; drain?: number };
+  /** La Magie vient de s'éteindre, mais des bougies brûlent : la partie continue. */
+  held?: boolean;
+  /** Semaine jouée Magie éteinte : les démasquages ne comptent plus que pour les points. */
+  dark?: boolean;
   /** Bougies allumées en tout, flammes soufflées cette semaine (après la Nuit des Krampus). */
   flames?: { lit: number; blown: number };
   winner: Role | null;

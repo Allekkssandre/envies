@@ -4,6 +4,7 @@ import {
   ROUNDS,
   SABOTAGE,
   inGameAt,
+  nightMagic,
   nightOfKrampus,
   playerPoints,
   resolveRound,
@@ -148,26 +149,70 @@ describe("points d'un Krampus revenu en jeu : l'histoire ne change pas", () => {
   });
 });
 
+describe("la Magie emportée par les Krampus à la Nuit", () => {
+  it("tombe à 2 × (Krampus cachés) − 4, jamais plus haut qu'avant, au moins 1", () => {
+    expect(nightMagic(9, 4)).toBe(4);
+    expect(nightMagic(6, 3)).toBe(2);
+    expect(nightMagic(5, 3)).toBe(2);
+    expect(nightMagic(3, 5)).toBe(3);
+    expect(nightMagic(9, 2)).toBe(1);
+  });
+});
+
+describe("une semaine jouée Magie éteinte", () => {
+  const players: Player[] = [
+    { id: "a", role: "pn", out: false },
+    { id: "b", role: "pn", out: false },
+    { id: "c", role: "pn", out: false },
+    { id: "d", role: "pn", out: false },
+    { id: "k", role: "gr", out: false },
+    { id: "j", role: "gr", out: false },
+  ];
+  const on = (target: string): Vote[] =>
+    ["a", "b", "c"].filter((v) => v !== target).map((voter) => ({ voter, target }));
+
+  it("démasquer un Krampus ne rallume rien, et la partie va jusqu'à la dernière semaine", () => {
+    const four = resolveRound({ round: 4, magic: 0, startMagic: 9, players, votes: on("k"), dark: true });
+    expect([four.unmasked, four.after, four.accusation, four.sabotage, four.end]).toEqual([
+      "k",
+      0,
+      0,
+      0,
+      null,
+    ]);
+    const five = resolveRound({ round: 5, magic: 0, startMagic: 9, players, votes: on("d"), dark: true });
+    expect([five.unmasked, five.after, five.accusation, five.end]).toEqual(["d", 0, 0, "zero"]);
+  });
+});
+
 describe("une partie comme la vraie, de la semaine 3 à la fin", () => {
   type Outcome = "k2" | "k3" | "innocent" | "none";
+  type Week = "catch" | "wrong" | "none";
 
-  /** Joue la semaine 3 avec une issue imposée, la nuit, puis deux semaines de votes au hasard. */
-  function play(outcome: Outcome, voteRate: number) {
+  /**
+   * Joue la semaine 3 avec une issue imposée, la nuit (recrues, retours, Magie emportée), puis les
+   * semaines 4 et 5 avec une issue imposée chacune, comme le serveur : des bougies brûlent, donc
+   * une Magie éteinte en semaine 4 laisse la partie continuer jusqu'à la semaine 5.
+   */
+  function play(outcome: Outcome, weeks: [Week, Week]) {
     let players: (Player & { outRound: number | null })[] = realGame();
     let magic = 8;
     const startMagic = 12;
-    const votesFor = (target: string): Vote[] =>
-      ["a1", "p2", "p3"].filter((v) => v !== target).map((voter) => ({ voter, target }));
+    const unmask = (target: string): Vote[] =>
+      players
+        .filter((p) => !p.out && p.id !== target)
+        .slice(0, 3)
+        .map((p) => ({ voter: p.id, target }));
     const r3 = resolveRound({
       round: 3,
       magic,
       startMagic,
       players,
-      votes: outcome === "none" ? [] : votesFor(outcome === "innocent" ? "p7" : outcome),
+      votes: outcome === "none" ? [] : unmask(outcome === "innocent" ? "p7" : outcome),
     });
-    magic = r3.after;
     players = players.map((p) => (p.id === r3.unmasked ? { ...p, out: true, outRound: 3 } : p));
-    const night = nightOfKrampus(players, magic, 3, SPARED, random);
+    const night = nightOfKrampus(players, r3.after, 3, SPARED, random);
+    magic = nightMagic(r3.after, night.hidden);
     const returned = players.filter((p) => p.out && p.role === "gr").map((p) => p.id);
     players = players.map((p) =>
       night.recruits.includes(p.id)
@@ -177,43 +222,71 @@ describe("une partie comme la vraie, de la semaine 3 à la fin", () => {
           : p,
     );
     const trace = [magic];
-    let end = r3.end;
+    let end: string | null = null;
     for (let round = 4; round <= ROUNDS && !end; round++) {
-      const voters = players.filter((p) => !(p.out && p.role === "gr") && Math.random() < voteRate);
-      const targets = players.filter((p) => !p.out);
-      const votes = voters.flatMap((v) => {
-        const options = targets.filter((t) => t.id !== v.id);
-        return options.length ? [{ voter: v.id, target: options[random(options.length)]!.id }] : [];
+      const week = weeks[round - 4]!;
+      const pool = players.filter((p) => !p.out && p.role === (week === "catch" ? "gr" : "pn"));
+      const target = week === "none" ? null : pool[pool.length - 1]!.id;
+      const dark = magic <= 0;
+      const res = resolveRound({
+        round,
+        magic,
+        startMagic,
+        players,
+        votes: target ? unmask(target) : [],
+        dark,
       });
-      const res = resolveRound({ round, magic, startMagic, players, votes });
+      expect(res.unmasked).toBe(target);
       magic = res.after;
-      end = res.end;
+      end = res.end === "zero" && round < ROUNDS && !dark ? null : res.end;
       players = players.map((p) => (p.id === res.unmasked ? { ...p, out: true, outRound: round } : p));
       trace.push(magic);
     }
-    return { night, trace, magic, end, players, returned };
+    return { night, trace, magic, end, returned, r3 };
   }
 
-  it("dans tous les cas, la Magie ne s'éteint jamais pendant la semaine 4", () => {
-    for (const outcome of ["k2", "k3", "innocent", "none"] as const) {
-      for (let k = 0; k < 400; k++) {
-        const { trace, players, night, returned } = play(outcome, Math.random());
-        // Les Krampus démasqués reviennent, jamais recrutés la même nuit.
+  const OUTCOMES = ["k2", "k3", "innocent", "none"] as const;
+  const WEEKS = ["catch", "wrong", "none"] as const;
+
+  it("la Nuit : retours, épargnés, et la Magie emportée selon les Krampus cachés", () => {
+    for (const outcome of OUTCOMES) {
+      for (let k = 0; k < 200; k++) {
+        const { night, returned, trace } = play(outcome, ["none", "none"]);
         expect(returned).toEqual(outcome === "k2" || outcome === "k3" ? ["k1", outcome] : ["k1"]);
         for (const id of returned) expect(night.recruits).not.toContain(id);
-        // trace[1] : Magie à la fin de la semaine 4.
-        expect(trace[1]).toBeGreaterThan(0);
-        expect(players.find((p) => p.id === "a1")!.role).toBe("pn");
-        expect(players.find((p) => p.id === "a2")!.role).toBe("pn");
+        for (const id of SPARED) expect(night.recruits).not.toContain(id);
+        expect(trace[0]).toBe(2 * night.hidden - 4);
       }
     }
   });
 
-  it("la menace est réelle : sans démasquage, la Magie tombe à zéro ou presque", () => {
-    for (const outcome of ["k2", "k3", "innocent", "none"] as const) {
-      const { night, trace } = play(outcome, 0);
-      expect(night.projection).toBeLessThanOrEqual(1);
-      expect(trace.at(-1)).toBe(night.projection);
+  it("la Magie ne tient que si un Krampus est démasqué en semaine 4 puis un autre en semaine 5", () => {
+    for (const outcome of OUTCOMES) {
+      for (const w4 of WEEKS) {
+        for (const w5 of WEEKS) {
+          for (let k = 0; k < 50; k++) {
+            const { trace, end } = play(outcome, [w4, w5]);
+            // La partie va toujours jusqu'à la semaine 5.
+            expect(trace).toHaveLength(3);
+            if (w4 === "catch" && w5 === "catch") {
+              expect(trace.at(-1)).toBeGreaterThan(0);
+              expect(end).toBe("last-round");
+            } else {
+              expect(trace.at(-1)).toBe(0);
+              expect(end).toBe("zero");
+            }
+          }
+        }
+      }
     }
+  });
+
+  it("chiffres attendus de la vraie partie", () => {
+    // Un Krampus démasqué en semaine 3 : 9, quatre Krampus cachés, la Magie tombe à 4.
+    expect(play("k2", ["none", "none"]).trace[0]).toBe(4);
+    expect(play("none", ["none", "none"]).trace[0]).toBe(2);
+    expect(play("innocent", ["none", "none"]).trace[0]).toBe(2);
+    expect(play("k2", ["catch", "catch"]).magic).toBe(3);
+    expect(play("none", ["catch", "catch"]).magic).toBe(3);
   });
 });

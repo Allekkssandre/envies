@@ -135,20 +135,37 @@ export function resolveRound(input: {
   startMagic: number;
   players: readonly Player[];
   votes: readonly Vote[];
+  /**
+   * La Magie s'est déjà éteinte après la Nuit des Krampus, et la partie continue tant que des
+   * bougies brûlent : on désigne toujours (pour les points), la Magie reste à zéro, et la partie
+   * s'arrête à la dernière semaine.
+   */
+  dark?: boolean;
 }): RoundResult & { counts: Record<string, number> } {
   const { counts, unmasked } = tally(input.players, input.votes);
   const role = unmasked ? input.players.find((p) => p.id === unmasked)!.role : null;
-  const raw = role === "gr" ? CATCH_GAIN : role === "pn" ? -WRONG_LOSS : 0;
+  const raw = input.dark ? 0 : role === "gr" ? CATCH_GAIN : role === "pn" ? -WRONG_LOSS : 0;
   const capped = Math.min(input.startMagic, Math.max(0, input.magic + raw));
   const hidden = input.players.filter((p) => p.role === "gr" && !p.out && p.id !== unmasked).length;
-  const after = Math.max(0, capped - hidden * SABOTAGE);
-  const end = after <= 0 ? "zero" : hidden === 0 ? "all-caught" : input.round >= ROUNDS ? "last-round" : null;
+  const sabotage = input.dark ? 0 : hidden * SABOTAGE;
+  const after = Math.max(0, capped - sabotage);
+  const end = input.dark
+    ? input.round >= ROUNDS || hidden === 0
+      ? "zero"
+      : null
+    : after <= 0
+      ? "zero"
+      : hidden === 0
+        ? "all-caught"
+        : input.round >= ROUNDS
+          ? "last-round"
+          : null;
   return {
     counts,
     unmasked,
     unmaskedRole: role,
     accusation: capped - input.magic,
-    sabotage: hidden * SABOTAGE,
+    sabotage,
     before: input.magic,
     after,
     winner: end === "zero" ? "gr" : end ? "pn" : null,
@@ -462,6 +479,15 @@ export function nightOfKrampus(
     .map((p) => p.id);
   const hidden = hiddenBefore + recruits.length;
   return { recruits, hidden, projection: Math.max(0, magic - hidden * SABOTAGE * remaining) };
+}
+
+/**
+ * Ce que les Krampus emportent la Nuit des Krampus : la Magie tombe à 2 × (Krampus cachés) − 4,
+ * au moins 1, jamais plus haut qu'avant. Avec deux semaines à jouer, c'est le niveau où elle ne
+ * tient qu'en démasquant un Krampus en semaine 4 puis un autre en semaine 5.
+ */
+export function nightMagic(magic: number, hidden: number): number {
+  return Math.min(magic, Math.max(1, 2 * hidden - 4));
 }
 
 // ---------------------------------------------------------------------------

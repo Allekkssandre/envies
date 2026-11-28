@@ -8,6 +8,7 @@ import { CERT_ROUND, ROUNDS } from "@/lib/magic/engine";
 import {
   CAMP_LABEL,
   INTRO_LETTER,
+  DARK_TEXT,
   RECRUITED_TEXT,
   RETURNED_TEXT,
   RULES,
@@ -100,6 +101,11 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
           <section aria-label="Compteur de Magie" className="flex justify-center">
             <MagicGlobe value={view.magic} max={view.startMagic} />
           </section>
+          {view.status === "playing" && view.magic <= 0 ? (
+            <p className="m-0 -mt-4 text-center text-[15px] leading-relaxed text-[var(--mg-soft)]">
+              {DARK_TEXT}
+            </p>
+          ) : null}
           <section aria-label="Mon rôle" className="flex flex-col gap-5">
             <h2 className="mg-role-heading m-0">Votre rôle</h2>
             <RoleCard role={view.me.role} flipped={flipped} onFlip={flip} />

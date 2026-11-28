@@ -157,6 +157,8 @@ test("La Nuit des Krampus : un Krampus démasqué revient en Père Noël", async
     )
     .toBe(1);
   await page.goto(pathOf(krampus));
+  await page.getByRole("button", { name: "Retourner la carte" }).click();
+  await expect(page.getByRole("region", { name: "Mon rôle" })).toContainText("Père Noël");
   await expect(page.getByText(/les lutins vous ont rendu votre bonnet rouge/)).toBeVisible({
     timeout: 15_000,
   });

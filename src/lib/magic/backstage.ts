@@ -9,8 +9,12 @@ export type Backstage = {
   krampus: string[];
   /** Pères Noël recrutés pendant la Nuit des Krampus. */
   recruits: string[];
-  /** Chemins de la flamme, chacun depuis une première flamme confiée par les lutins. */
-  flamePaths: { name: string; state: FlameState }[][];
+  /**
+   * Chemins de la flamme, chacun depuis une première flamme. Les premiers porteurs restent
+   * discrets : le chemin commence par « Les lutins » (`state` nul), puis la première personne à
+   * qui ils l'ont confiée.
+   */
+  flamePaths: { name: string; state: FlameState | null }[][];
   /** Pouvoirs joués, semaine par semaine. */
   atouts: { round: number; text: string }[];
 };
@@ -40,18 +44,19 @@ export function buildBackstage(input: {
 
   const byHolder = new Map(flames.map((f) => [f.holder, f]));
   const flamePaths = flames
-    .filter((f) => f.giver === null)
+    .filter((f) => f.giver === null && f.passedTo)
     .map((root) => {
-      const path: { name: string; state: FlameState }[] = [];
-      const seen = new Set<string>();
-      let f: Flame | undefined = root;
+      const path: { name: string; state: FlameState | null }[] = [{ name: "Les lutins", state: null }];
+      const seen = new Set<string>([root.holder]);
+      let f: Flame | undefined = byHolder.get(root.passedTo!);
       while (f && !seen.has(f.holder)) {
         seen.add(f.holder);
         path.push({ name: name(f.holder), state: flameState(f) });
         f = f.passedTo ? byHolder.get(f.passedTo) : undefined;
       }
       return path;
-    });
+    })
+    .filter((path) => path.length > 1);
 
   const lines = [...atouts]
     .sort((a, b) => a.round - b.round)

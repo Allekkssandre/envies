@@ -514,8 +514,10 @@ function Backstage({ backstage }: { backstage: NonNullable<MagicView["backstage"
                   <span key={step.name}>
                     {i ? <span aria-hidden="true"> → </span> : null}
                     {i ? <span className="sr-only">, puis </span> : null}
-                    <strong>{step.name}</strong>{" "}
-                    <span className="text-[var(--mg-soft)]">({FLAME_STATE_LABEL[step.state]})</span>
+                    <strong>{step.name}</strong>
+                    {step.state ? (
+                      <span className="text-[var(--mg-soft)]"> ({FLAME_STATE_LABEL[step.state]})</span>
+                    ) : null}
                   </span>
                 ))}
               </li>

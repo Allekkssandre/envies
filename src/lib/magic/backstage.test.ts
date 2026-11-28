@@ -34,22 +34,24 @@ describe("les coulisses", () => {
     expect(b.recruits).toEqual(["Rémi"]);
   });
 
-  it("suivent chaque flamme de main en main depuis les lutins", () => {
+  it("suivent chaque flamme de main en main depuis les lutins, sans nommer les premiers porteurs", () => {
     const flames = [
       flame("a", { litRound: 3, passedTo: "r" }),
       flame("r", { giver: "a", blownRound: 4 }),
       flame("d", { litRound: 3, passedTo: "b" }),
       flame("b", { giver: "d", litRound: 4, passedTo: "c" }),
       flame("c", { giver: "b" }),
+      // Une première flamme jamais confiée : rien à raconter.
+      flame("k", { litRound: 3 }),
     ];
     const b = buildBackstage({ players, names, flames, atouts: [] });
     expect(b.flamePaths).toEqual([
       [
-        { name: "Anne", state: "lit" },
+        { name: "Les lutins", state: null },
         { name: "Rémi", state: "blown" },
       ],
       [
-        { name: "David", state: "lit" },
+        { name: "Les lutins", state: null },
         { name: "Bruno", state: "lit" },
         { name: "Chloé", state: "received" },
       ],

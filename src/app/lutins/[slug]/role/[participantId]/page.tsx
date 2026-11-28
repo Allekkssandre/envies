@@ -35,7 +35,9 @@ async function Role({ params }: Pick<PageProps<"/lutins/[slug]/role/[participant
   if (!found) notFound();
   return (
     <section className="flex flex-col gap-3">
-      <p className="m-0 text-[13px] tracking-[0.18em] text-ink-soft uppercase">Contrôle de l&apos;organisation</p>
+      <p className="m-0 text-[13px] tracking-[0.18em] text-ink-soft uppercase">
+        Contrôle de l&apos;organisation
+      </p>
       <h1 className="m-0 font-display-72 text-[34px] leading-tight">{found.name}</h1>
       <p className="m-0 text-[22px]">
         Rôle : <strong>{found.role === "gr" ? "Krampus" : "Père Noël"}</strong>

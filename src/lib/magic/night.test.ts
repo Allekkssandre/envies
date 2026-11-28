@@ -194,7 +194,7 @@ describe("une partie comme la vraie, de la semaine 3 à la fin", () => {
    * semaines 4 et 5 avec une issue imposée chacune, comme le serveur : des bougies brûlent, donc
    * une Magie éteinte en semaine 4 laisse la partie continuer jusqu'à la semaine 5.
    */
-  function play(outcome: Outcome, weeks: [Week, Week]) {
+  function play(outcome: Outcome, weeks: [Week, Week], spared: ReadonlySet<string> = SPARED) {
     let players: (Player & { outRound: number | null })[] = realGame();
     let magic = 8;
     const startMagic = 12;
@@ -211,7 +211,7 @@ describe("une partie comme la vraie, de la semaine 3 à la fin", () => {
       votes: outcome === "none" ? [] : unmask(outcome === "innocent" ? "p7" : outcome),
     });
     players = players.map((p) => (p.id === r3.unmasked ? { ...p, out: true, outRound: 3 } : p));
-    const night = nightOfKrampus(players, r3.after, 3, SPARED, random);
+    const night = nightOfKrampus(players, r3.after, 3, spared, random);
     magic = nightMagic(r3.after, night.hidden);
     const returned = players.filter((p) => p.out && p.role === "gr").map((p) => p.id);
     players = players.map((p) =>
@@ -261,24 +261,26 @@ describe("une partie comme la vraie, de la semaine 3 à la fin", () => {
   });
 
   it("la Magie ne tient que si un Krampus est démasqué en semaine 4 puis un autre en semaine 5", () => {
-    for (const outcome of OUTCOMES) {
-      for (const w4 of WEEKS) {
-        for (const w5 of WEEKS) {
-          for (let k = 0; k < 50; k++) {
-            const { trace, end } = play(outcome, [w4, w5]);
-            // La partie va toujours jusqu'à la semaine 5.
-            expect(trace).toHaveLength(3);
-            if (w4 === "catch" && w5 === "catch") {
-              expect(trace.at(-1)).toBeGreaterThan(0);
-              expect(end).toBe("last-round");
-            } else {
-              expect(trace.at(-1)).toBe(0);
-              expect(end).toBe("zero");
+    // Avec deux épargnés, ou un seul (a2, déjà démasqué : a1 peut alors être recruté).
+    for (const spared of [SPARED, new Set(["a2"])])
+      for (const outcome of OUTCOMES) {
+        for (const w4 of WEEKS) {
+          for (const w5 of WEEKS) {
+            for (let k = 0; k < 50; k++) {
+              const { trace, end } = play(outcome, [w4, w5], spared);
+              // La partie va toujours jusqu'à la semaine 5.
+              expect(trace).toHaveLength(3);
+              if (w4 === "catch" && w5 === "catch") {
+                expect(trace.at(-1)).toBeGreaterThan(0);
+                expect(end).toBe("last-round");
+              } else {
+                expect(trace.at(-1)).toBe(0);
+                expect(end).toBe("zero");
+              }
             }
           }
         }
       }
-    }
   });
 
   it("chiffres attendus de la vraie partie", () => {
@@ -288,5 +290,12 @@ describe("une partie comme la vraie, de la semaine 3 à la fin", () => {
     expect(play("innocent", ["none", "none"]).trace[0]).toBe(2);
     expect(play("k2", ["catch", "catch"]).magic).toBe(3);
     expect(play("none", ["catch", "catch"]).magic).toBe(3);
+    // a1 recrutable : un Krampus démasqué en semaine 3 laisse 8 recrutables, 4 recrues.
+    const open = new Set(["a2"]);
+    const k2 = play("k2", ["none", "none"], open);
+    expect([k2.night.hidden, k2.trace[0]]).toEqual([5, 6]);
+    expect(play("k2", ["catch", "catch"], open).magic).toBe(3);
+    const none = play("none", ["none", "none"], open);
+    expect([none.night.hidden, none.trace[0]]).toEqual([3, 2]);
   });
 });

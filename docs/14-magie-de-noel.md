@@ -104,8 +104,8 @@ Sans migration : le rôle vit dans le secret chiffré, réécrit par `magic_comm
 
 Après la Nuit des Krampus, une flamme circule (`src/lib/magic/flame.ts`, table `magic_flames`) :
 
-- les lutins confient les premières flammes, déjà allumées, aux joueurs épargnés par la Nuit
-  (`NIGHT_SPARED`), sinon à deux Pères Noël tirés au sort. Elles sont créées à la Nuit, ou à la
+- les lutins confient les premières flammes, déjà allumées, aux joueurs choisis par l'organisation
+  (`FIRST_FLAME_HOLDERS`, dont les épargnés par la Nuit `NIGHT_SPARED`) restés Pères Noël, sinon à deux Pères Noël tirés au sort. Elles sont créées à la Nuit, ou à la
   première lecture ou résolution qui suit, pour ne jamais manquer au bilan ;
 - qui reçoit une flamme l'apprend par mail, sans savoir de qui elle vient. Il allume sa bougie,
   puis la confie à une seule autre personne qui n'en a pas encore eu (jamais un Krampus démasqué) ;

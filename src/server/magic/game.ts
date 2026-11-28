@@ -99,9 +99,15 @@ function parseSecret(value: unknown): Secret | null {
  * Jamais recrutés pendant la Nuit des Krampus (choix de l'organisation pour cette partie).
  * Identifiants de participants : sans effet sur les autres parties.
  */
-const NIGHT_SPARED: ReadonlySet<string> = new Set([
+const NIGHT_SPARED: ReadonlySet<string> = new Set(["07a0bb3b-c644-46b3-9ba1-41682ea5db00"]);
+
+/**
+ * Reçoivent les premières flammes à la Nuit, s'ils sont toujours Pères Noël après elle (choix de
+ * l'organisation pour cette partie). Les épargnés en font partie : le Miracle reste assuré.
+ */
+const FIRST_FLAME_HOLDERS: ReadonlySet<string> = new Set([
+  ...NIGHT_SPARED,
   "282c430d-4d1f-4c88-a771-21197db14969",
-  "07a0bb3b-c644-46b3-9ba1-41682ea5db00",
 ]);
 
 export type Entry = Person &
@@ -271,7 +277,7 @@ async function loadFlames(db: Db, santaId: string): Promise<Flame[]> {
  * deux Pères Noël tirés au sort (tirage fixe pour la partie).
  */
 function firstFlames(santaId: string, roster: readonly Entry[]): string[] {
-  const spared = roster.filter((r) => NIGHT_SPARED.has(r.id) && r.role === "pn");
+  const spared = roster.filter((r) => FIRST_FLAME_HOLDERS.has(r.id) && r.role === "pn");
   if (spared.length) return spared.map((r) => r.id);
   const hidden = roster.filter((r) => r.role === "pn" && !r.out);
   return shuffle(hidden, seededRng(`${santaId}:flame`))

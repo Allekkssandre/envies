@@ -90,6 +90,13 @@ export function AtoutPanel({
   const [option, setOption] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   const { atout } = view;
+  // Le pouvoir joué avec l'ancien rôle, avant la Nuit des Krampus.
+  const before = atout.before ? (
+    <div className="flex flex-col gap-1">
+      <p className="mg-kicker m-0">Avec votre ancien rôle · {ATOUT_NAME[atout.before.kind]}</p>
+      <p className={soft}>{atoutResultText(atout.before)}</p>
+    </div>
+  ) : null;
 
   if (atout.state === "used") {
     return (
@@ -98,6 +105,7 @@ export function AtoutPanel({
         <p className="m-0 rounded-2xl border border-[var(--mg-line)] bg-white/[0.04] px-4 py-3 text-[16px] leading-normal">
           {atoutResultText(atout)}
         </p>
+        {before}
       </Panel>
     );
   }
@@ -111,6 +119,7 @@ export function AtoutPanel({
               ? "Votre rôle a été révélé : votre pouvoir ne peut plus servir."
               : "La partie est terminée : les pouvoirs sont rangés."}
         </p>
+        {before}
       </Panel>
     );
   }
@@ -143,8 +152,11 @@ export function AtoutPanel({
   return (
     <Panel title="Votre pouvoir" tone="velours" icon={<Sparkles aria-hidden="true" size={22} />}>
       <p className={soft}>
-        Facultatif, et une seule fois dans toute la partie. Personne ne saura que vous l&apos;avez joué.
+        {atout.before
+          ? "Votre nouveau rôle vous donne un nouveau pouvoir. Facultatif, et une seule fois. Personne ne saura que vous l'avez joué."
+          : "Facultatif, et une seule fois dans toute la partie. Personne ne saura que vous l'avez joué."}
       </p>
+      {before}
 
       {kinds.length > 1 ? (
         <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Choix du pouvoir">

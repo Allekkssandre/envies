@@ -21,7 +21,13 @@ export type Gazette = {
   /** Les secrets personnels viennent d'être distribués. */
   certs: boolean;
   /** La Nuit des Krampus : recrues de la nuit, Krampus cachés après elle, Magie projetée. */
-  night?: { recruits: number; hidden: number; projection: number };
+  /** `returned` : Krampus démasqués revenus en jeu, Pères Noël, cette nuit-là. */
+  /** `drain` : Magie emportée par les Krampus cette nuit-là, déjà retirée de `after`. */
+  night?: { recruits: number; hidden: number; projection: number; returned?: string[]; drain?: number };
+  /** La Magie vient de s'éteindre, mais des bougies brûlent : la partie continue. */
+  held?: boolean;
+  /** Semaine jouée Magie éteinte : les démasquages ne comptent plus que pour les points. */
+  dark?: boolean;
   /** Bougies allumées en tout, flammes soufflées cette semaine (après la Nuit des Krampus). */
   flames?: { lit: number; blown: number };
   winner: Role | null;
@@ -71,7 +77,18 @@ export type PointLineView = { kind: PointKind; round: number; points: number; ta
 export type NoteMark = "suspect" | "innocent";
 
 /** L'atout du joueur, vu par lui seul. */
-export type AtoutView =
+export type PlayedAtout = {
+  kind: AtoutKind;
+  round: number;
+  loupe?: { names: [string, string]; found: boolean };
+  clue?: Clue;
+};
+
+/**
+ * Un pouvoir par rôle : après un changement de camp à la Nuit des Krampus, le pouvoir du nouveau
+ * rôle s'ajoute ; `before` garde celui joué avec l'ancien rôle, pour mémoire.
+ */
+export type AtoutView = { before?: PlayedAtout } & (
   | { state: "locked" }
   | {
       state: "ready";
@@ -80,13 +97,8 @@ export type AtoutView =
       /** Krampus : un autre Krampus a déjà préparé une fausse piste cette semaine. */
       fakeTaken: boolean;
     }
-  | {
-      state: "used";
-      kind: AtoutKind;
-      round: number;
-      loupe?: { names: [string, string]; found: boolean };
-      clue?: Clue;
-    };
+  | ({ state: "used" } & PlayedAtout)
+);
 
 export type MagicStatus = "waiting" | "playing" | "over" | "revealed";
 
@@ -108,6 +120,8 @@ export type MagicView = {
     out: boolean;
     /** Recruté par les Krampus pendant la Nuit des Krampus. */
     recruited: boolean;
+    /** Krampus démasqué revenu en jeu, Père Noël, à la Nuit des Krampus. */
+    returned: boolean;
     /** Secret personnel : un joueur qui n'est pas un Krampus. */
     cert: string | null;
     /** Krampus seulement : les autres Krampus. */

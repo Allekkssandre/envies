@@ -64,14 +64,31 @@ export function assignRoles(ids: readonly string[], rng: Rng): Map<string, Role>
 }
 
 /**
- * `since` : première semaine jouée avec le rôle actuel, pour un Père Noël recruté par les
- * Krampus. Avant elle, il était Père Noël. Absent : le même rôle depuis le début.
+ * `since` : première semaine jouée avec le rôle actuel, après un changement de camp à la Nuit
+ * des Krampus. Avant elle, le joueur avait l'autre rôle : Père Noël pour une recrue, Krampus
+ * pour un Krampus démasqué revenu en jeu. Absent : le même rôle depuis le début.
+ * `caught` : semaine où un Krampus revenu en jeu avait été démasqué.
  */
-export type Player = { id: string; role: Role; out: boolean; since?: number | null };
+export type Player = {
+  id: string;
+  role: Role;
+  out: boolean;
+  since?: number | null;
+  caught?: number | null;
+};
+
+type Timeline = { role: Role; outRound: number | null; since?: number | null; caught?: number | null };
 
 /** Rôle d'un joueur pendant la semaine `round`. */
 export const roleAt = (p: { role: Role; since?: number | null }, round: number): Role =>
-  p.since && round < p.since ? "pn" : p.role;
+  p.since && round < p.since ? (p.role === "gr" ? "pn" : "gr") : p.role;
+
+/** Démasqué à la fin de la semaine `round`. */
+export const unmaskedAt = (p: Timeline, round: number) => p.outRound === round || p.caught === round;
+
+/** En jeu au début de la semaine `r` : pas démasqué avant elle, ou revenu depuis. */
+export const inGameAt = (p: Timeline, r: number) =>
+  (p.outRound === null || p.outRound >= r) && !(p.caught && p.caught < r && r < (p.since ?? Infinity));
 export type Vote = { voter: string; target: string };
 
 /** Peut désigner : tout le monde, sauf un Krampus déjà démasqué. */
@@ -118,20 +135,37 @@ export function resolveRound(input: {
   startMagic: number;
   players: readonly Player[];
   votes: readonly Vote[];
+  /**
+   * La Magie s'est déjà éteinte après la Nuit des Krampus, et la partie continue tant que des
+   * bougies brûlent : on désigne toujours (pour les points), la Magie reste à zéro, et la partie
+   * s'arrête à la dernière semaine.
+   */
+  dark?: boolean;
 }): RoundResult & { counts: Record<string, number> } {
   const { counts, unmasked } = tally(input.players, input.votes);
   const role = unmasked ? input.players.find((p) => p.id === unmasked)!.role : null;
-  const raw = role === "gr" ? CATCH_GAIN : role === "pn" ? -WRONG_LOSS : 0;
+  const raw = input.dark ? 0 : role === "gr" ? CATCH_GAIN : role === "pn" ? -WRONG_LOSS : 0;
   const capped = Math.min(input.startMagic, Math.max(0, input.magic + raw));
   const hidden = input.players.filter((p) => p.role === "gr" && !p.out && p.id !== unmasked).length;
-  const after = Math.max(0, capped - hidden * SABOTAGE);
-  const end = after <= 0 ? "zero" : hidden === 0 ? "all-caught" : input.round >= ROUNDS ? "last-round" : null;
+  const sabotage = input.dark ? 0 : hidden * SABOTAGE;
+  const after = Math.max(0, capped - sabotage);
+  const end = input.dark
+    ? input.round >= ROUNDS || hidden === 0
+      ? "zero"
+      : null
+    : after <= 0
+      ? "zero"
+      : hidden === 0
+        ? "all-caught"
+        : input.round >= ROUNDS
+          ? "last-round"
+          : null;
   return {
     counts,
     unmasked,
     unmaskedRole: role,
     accusation: capped - input.magic,
-    sabotage: hidden * SABOTAGE,
+    sabotage,
     before: input.magic,
     after,
     winner: end === "zero" ? "gr" : end ? "pn" : null,
@@ -447,6 +481,15 @@ export function nightOfKrampus(
   return { recruits, hidden, projection: Math.max(0, magic - hidden * SABOTAGE * remaining) };
 }
 
+/**
+ * Ce que les Krampus emportent la Nuit des Krampus : la Magie tombe à 2 × (Krampus cachés) − 4,
+ * au moins 1, jamais plus haut qu'avant. Avec deux semaines à jouer, c'est le niveau où elle ne
+ * tient qu'en démasquant un Krampus en semaine 4 puis un autre en semaine 5.
+ */
+export function nightMagic(magic: number, hidden: number): number {
+  return Math.min(magic, Math.max(1, 2 * hidden - 4));
+}
+
 // ---------------------------------------------------------------------------
 // Points personnels et classement (sans effet sur la Magie)
 // ---------------------------------------------------------------------------
@@ -475,17 +518,16 @@ export type PointLine = { kind: PointKind; round: number; points: number; target
  * démasqué, `null` s'il ne l'a pas été.
  */
 export function playerPoints(
-  players: readonly { id: string; role: Role; outRound: number | null; since?: number | null }[],
+  players: readonly ({ id: string } & Timeline)[],
   rounds: readonly { round: number; votes: readonly Vote[] }[],
 ): Map<string, PointLine[]> {
   const out = new Map<string, PointLine[]>(players.map((p) => [p.id, []]));
   const byId = new Map(players.map((p) => [p.id, p]));
   const add = (id: string, kind: PointKind, round: number, target?: string) =>
     out.get(id)?.push({ kind, round, points: POINTS[kind], ...(target ? { target } : {}) });
-  // En jeu au début de la semaine `r` : pas encore démasqué avant elle.
-  const inGame = (p: { outRound: number | null }, r: number) => p.outRound === null || p.outRound >= r;
+  const inGame = inGameAt;
   for (const { round, votes } of [...rounds].sort((a, b) => a.round - b.round)) {
-    const unmasked = players.find((p) => p.outRound === round) ?? null;
+    const unmasked = players.find((p) => unmaskedAt(p, round)) ?? null;
     const seen = new Set<string>();
     for (const v of votes) {
       const voter = byId.get(v.voter);
@@ -506,7 +548,7 @@ export function playerPoints(
     }
     for (const p of players) {
       if (roleAt(p, round) === "gr" && inGame(p, round))
-        add(p.id, p.outRound === round ? "caught" : "camouflage", round);
+        add(p.id, unmaskedAt(p, round) ? "caught" : "camouflage", round);
     }
   }
   return out;

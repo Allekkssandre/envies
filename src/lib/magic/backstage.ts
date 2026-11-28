@@ -9,6 +9,8 @@ export type Backstage = {
   krampus: string[];
   /** Pères Noël recrutés pendant la Nuit des Krampus. */
   recruits: string[];
+  /** Krampus démasqués revenus en Pères Noël pendant la Nuit des Krampus. */
+  returned: string[];
   /**
    * Chemins de la flamme, chacun depuis une première flamme. Les premiers porteurs restent
    * discrets : le chemin commence par « Les lutins » (`state` nul), puis la première personne à
@@ -39,8 +41,10 @@ export function buildBackstage(input: {
   const name = (id: string) => names.get(id) ?? "Quelqu'un";
   const byId = new Map(players.map((p) => [p.id, p]));
 
-  const krampus = players.filter((p) => p.role === "gr" && !p.since).map((p) => name(p.id));
+  // Krampus de départ : ceux qui le sont restés, et ceux qui sont revenus en Pères Noël.
+  const krampus = players.filter((p) => (p.role === "gr") === !p.since).map((p) => name(p.id));
   const recruits = players.filter((p) => p.role === "gr" && p.since).map((p) => name(p.id));
+  const returned = players.filter((p) => p.role === "pn" && p.since).map((p) => name(p.id));
 
   const byHolder = new Map(flames.map((f) => [f.holder, f]));
   const flamePaths = flames
@@ -98,7 +102,7 @@ export function buildBackstage(input: {
       };
     });
 
-  return { krampus, recruits, flamePaths, atouts: lines };
+  return { krampus, recruits, returned, flamePaths, atouts: lines };
 }
 
 export const FLAME_STATE_LABEL: Record<FlameState, string> = {

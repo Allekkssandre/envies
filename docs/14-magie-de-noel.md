@@ -75,20 +75,47 @@ des Pères Noël encore cachés (`nightOfKrampus`, `src/lib/magic/engine.ts`) :
   glisse la rumeur de la flamme. Chaque recrue reçoit en plus, dans son mail et sur sa page, le
   texte `RECRUITED_TEXT`.
 
+En partant, les Krampus emportent de la Magie (`nightMagic`) : elle tombe à 2 × (Krampus cachés
+après la Nuit) − 4, au moins 1, jamais plus haut qu'avant. Avec deux semaines à jouer, c'est le
+niveau où la Magie ne tient qu'en démasquant un Krampus en semaine 4 puis un autre en semaine 5 ;
+toute autre issue l'éteint, et la flamme décide. La gazette l'annonce (`night.drain`, « En
+partant, les Krampus ont emporté N points de Magie ») et `after` est la Magie après la Nuit.
+Exception voulue par l'organisation au score de la Magie, testée dans `night.test.ts`.
+
+La même nuit, chaque Krampus démasqué revient en jeu, Père Noël :
+
+- son secret devient `{ role: "pn", since: 4, caught }`, `caught` étant la semaine de son
+  démasquage. `out_round` reste en base (la fonction `magic_commit` ne l'efface pas) :
+  `loadRoster` ne le considère plus hors jeu quand `out_round` vaut `caught` ;
+- il n'est jamais recruté la même nuit, et ne compte pas parmi les Krampus cachés de la projection ;
+- l'historique ne change pas : son démasquage rapporte toujours aux Pères Noël qui l'ont désigné,
+  et il reste hors jeu entre son démasquage et la Nuit (`inGameAt`, `unmaskedAt`) ;
+- la gazette l'annonce par son nom (`night.returned`), il reçoit `RETURNED_TEXT` dans son mail et
+  sur sa page, désigne de nouveau et peut recevoir une flamme. Les coulisses le comptent parmi les
+  Krampus du début et le citent comme revenu du côté des Pères Noël.
+
+Un pouvoir par rôle : qui change de camp à la Nuit (recrue ou Krampus revenu) peut jouer le
+pouvoir de son nouveau rôle, même s'il a déjà joué celui de l'ancien. Sa page garde le résultat de
+l'ancien pour mémoire (`AtoutView.before`). Clé de `magic_atouts` : `(participant_id, round)`.
+
 Sans migration : le rôle vit dans le secret chiffré, réécrit par `magic_commit`.
 
 ## La flamme et le Miracle
 
 Après la Nuit des Krampus, une flamme circule (`src/lib/magic/flame.ts`, table `magic_flames`) :
 
-- les lutins confient les premières flammes, déjà allumées, aux joueurs épargnés par la Nuit
-  (`NIGHT_SPARED`), sinon à deux Pères Noël tirés au sort. Elles sont créées à la Nuit, ou à la
+- les lutins confient les premières flammes, déjà allumées, aux joueurs choisis par l'organisation
+  (`FIRST_FLAME_HOLDERS`, dont les épargnés par la Nuit `NIGHT_SPARED`) restés Pères Noël, sinon à deux Pères Noël tirés au sort. Elles sont créées à la Nuit, ou à la
   première lecture ou résolution qui suit, pour ne jamais manquer au bilan ;
 - qui reçoit une flamme l'apprend par mail, sans savoir de qui elle vient. Il allume sa bougie,
   puis la confie à une seule autre personne qui n'en a pas encore eu (jamais un Krampus démasqué) ;
 - un Krampus caché peut souffler une flamme reçue au lieu de l'allumer. Ce choix est chiffré.
   La gazette annonce chaque semaine le nombre de bougies allumées et de flammes soufflées ;
-- si la Magie tombe à 0 après la Nuit alors qu'au moins une bougie brûle, la partie est
+- si la Magie tombe à 0 avant la dernière semaine alors qu'au moins une bougie brûle, la partie
+  continue, Magie éteinte (`held` dans la gazette, `HELD_TEXT`, puis `DARK_TEXT` sous la boule) :
+  on désigne toujours, les démasquages ne comptent plus que pour les points, sans sabotage ni
+  gain (`resolveRound` avec `dark`, gazette `dark`) ;
+- si la Magie est à 0 à la fin de la dernière semaine alors qu'au moins une bougie brûle, la partie est
   suspendue (`end: "suspended"`, statut `over`, sans gagnant). À la révélation, le Miracle de
   Noël rallume la Magie d'un point par bougie (sans dépasser la Magie de départ), les Pères Noël
   gagnent, et une dernière gazette (`end: "miracle"`) raconte le Miracle, dans le mail de

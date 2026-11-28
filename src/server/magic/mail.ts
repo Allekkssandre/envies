@@ -1,6 +1,13 @@
 import "server-only";
 import type { Role } from "@/lib/magic/engine";
-import { RECRUITED_TEXT, clueText, endText, formatMoment, gazetteStory } from "@/lib/magic/texts";
+import {
+  RECRUITED_TEXT,
+  RETURNED_TEXT,
+  clueText,
+  endText,
+  formatMoment,
+  gazetteStory,
+} from "@/lib/magic/texts";
 import type { Gazette } from "@/lib/magic/types";
 import type { Mail } from "@/server/santa/mail";
 
@@ -92,7 +99,7 @@ export function openingMail(
 export function gazetteMail(
   to: string,
   firstName: string,
-  c: { title: string; url: string | null; gazette: Gazette; recruited?: boolean },
+  c: { title: string; url: string | null; gazette: Gazette; recruited?: boolean; returned?: boolean },
 ): Mail {
   const story = gazetteStory(c.gazette);
   const end = endText(c.gazette);
@@ -106,10 +113,13 @@ export function gazetteMail(
     heading: story.headline,
     blocks: [
       ...(c.recruited ? [{ kind: "clue" as const, label: "Votre rôle a changé", text: RECRUITED_TEXT }] : []),
+      ...(c.returned ? [{ kind: "clue" as const, label: "Votre rôle a changé", text: RETURNED_TEXT }] : []),
       ...story.paragraphs.map((text) => ({ kind: "p" as const, text })),
       {
         kind: "p" as const,
-        text: `La Magie de Noël passe de ${c.gazette.before} à ${c.gazette.after}.`,
+        text: c.gazette.dark
+          ? "La Magie de Noël reste éteinte."
+          : `La Magie de Noël passe de ${c.gazette.before} à ${c.gazette.after}.`,
       },
       ...(c.gazette.clue ? [{ kind: "clue" as const, text: clueText(c.gazette.clue) }] : []),
       ...(c.gazette.votes.length

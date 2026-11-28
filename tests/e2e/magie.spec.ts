@@ -215,9 +215,12 @@ test("La Magie de Noël : rôle, désignations, masque qui tombe, gazette, rév�
     .eq("santa_id", santaId)
     .eq("round", 3)
     .maybeSingle();
-  const night = (third?.data as { night?: { recruits: number }; end: string | null } | undefined) ?? null;
+  const night =
+    (third?.data as { night?: { recruits: number; returned?: string[] }; end: string | null } | undefined) ??
+    null;
   if (night && !night.end) expect(night.night?.recruits ?? 0).toBeGreaterThanOrEqual(1);
-  const krampus = 2 + (night?.night?.recruits ?? 0);
+  // Les recrues de la Nuit sont Krampus ; un Krampus démasqué en semaine 1 est revenu, Père Noël.
+  const krampus = 2 + (night?.night?.recruits ?? 0) - (night?.night?.returned?.length ?? 0);
   await expect(ranking.getByText("Krampus", { exact: true })).toHaveCount(krampus);
   await expect(ranking.getByText("Père Noël", { exact: true })).toHaveCount(8 - krampus);
   await expect(ranking.getByText("points", { exact: true })).toHaveCount(8);

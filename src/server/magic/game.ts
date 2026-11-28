@@ -5,7 +5,9 @@ import {
   ATOUTS,
   CERT_ROUND,
   NIGHT_ROUND,
+  nightMagic,
   nightOfKrampus,
+  inGameAt,
   roleAt,
   shuffle,
   MAX_PLAYERS,
@@ -27,6 +29,7 @@ import {
   threshold,
   validVotes,
   ROUNDS,
+  SABOTAGE,
   alibiWeeks,
   type AtoutKind,
   type Clue,
@@ -73,17 +76,22 @@ const DAY = 24 * 60 * 60 * 1000;
 
 const scope = (santaId: string, participantId: string) => `${santaId}:${participantId}:magic`;
 
-/** `since` : semaine depuis laquelle un Père Noël recruté pendant la Nuit des Krampus est Krampus. */
-type Secret = { role: Role; cert?: string; since?: number };
+/**
+ * `since` : semaine depuis laquelle le joueur a changé de camp à la Nuit des Krampus (recrue,
+ * ou Krampus démasqué revenu en Père Noël). `caught` : semaine où ce dernier avait été démasqué ;
+ * `out_round` en base garde cette semaine, pour l'historique.
+ */
+type Secret = { role: Role; cert?: string; since?: number; caught?: number };
 
 function parseSecret(value: unknown): Secret | null {
   if (typeof value !== "object" || value === null) return null;
-  const { role, cert, since } = value as Record<string, unknown>;
+  const { role, cert, since, caught } = value as Record<string, unknown>;
   if (role !== "pn" && role !== "gr") return null;
   return {
     role,
     ...(typeof cert === "string" ? { cert } : {}),
     ...(typeof since === "number" ? { since } : {}),
+    ...(typeof caught === "number" ? { caught } : {}),
   };
 }
 
@@ -91,9 +99,15 @@ function parseSecret(value: unknown): Secret | null {
  * Jamais recrutés pendant la Nuit des Krampus (choix de l'organisation pour cette partie).
  * Identifiants de participants : sans effet sur les autres parties.
  */
-const NIGHT_SPARED: ReadonlySet<string> = new Set([
+const NIGHT_SPARED: ReadonlySet<string> = new Set(["07a0bb3b-c644-46b3-9ba1-41682ea5db00"]);
+
+/**
+ * Reçoivent les premières flammes à la Nuit, s'ils sont toujours Pères Noël après elle (choix de
+ * l'organisation pour cette partie). Les épargnés en font partie : le Miracle reste assuré.
+ */
+const FIRST_FLAME_HOLDERS: ReadonlySet<string> = new Set([
+  ...NIGHT_SPARED,
   "282c430d-4d1f-4c88-a771-21197db14969",
-  "07a0bb3b-c644-46b3-9ba1-41682ea5db00",
 ]);
 
 export type Entry = Person &
@@ -103,6 +117,7 @@ export type Entry = Person &
     cert: string | null;
     outRound: number | null;
     since: number | null;
+    caught: number | null;
   };
 
 async function loadRoster(db: Db, santaId: string): Promise<Entry[]> {
@@ -119,6 +134,8 @@ async function loadRoster(db: Db, santaId: string): Promise<Entry[]> {
     const row = rows.get(p.id);
     const secret = row ? parseSecret(decryptSecret(scope(santaId, p.id), row.secret)) : null;
     if (!row || !secret) return [];
+    // Krampus revenu en jeu : son ancien démasquage n'est plus qu'un souvenir (`caught`).
+    const outRound = row.out_round !== null && row.out_round !== secret.caught ? row.out_round : null;
     return [
       {
         id: p.id,
@@ -128,9 +145,10 @@ async function loadRoster(db: Db, santaId: string): Promise<Entry[]> {
         tokenEnc: p.token_enc,
         role: secret.role,
         cert: secret.cert ?? null,
-        out: row.out_round !== null,
-        outRound: row.out_round,
+        out: outRound !== null,
+        outRound,
         since: secret.since ?? null,
+        caught: secret.caught ?? null,
       },
     ];
   });
@@ -190,6 +208,9 @@ type Atout = {
   found?: boolean;
   clue?: Clue;
 };
+
+/** Pouvoir joué avec le rôle actuel (et non avant un changement de camp à la Nuit des Krampus). */
+const currentRole = (me: { since: number | null }, round: number) => !me.since || round >= me.since;
 
 async function loadAtouts(db: Db, santaId: string): Promise<Atout[]> {
   const { data } = await db
@@ -256,7 +277,7 @@ async function loadFlames(db: Db, santaId: string): Promise<Flame[]> {
  * deux Pères Noël tirés au sort (tirage fixe pour la partie).
  */
 function firstFlames(santaId: string, roster: readonly Entry[]): string[] {
-  const spared = roster.filter((r) => NIGHT_SPARED.has(r.id) && r.role === "pn");
+  const spared = roster.filter((r) => FIRST_FLAME_HOLDERS.has(r.id) && r.role === "pn");
   if (spared.length) return spared.map((r) => r.id);
   const hidden = roster.filter((r) => r.role === "pn" && !r.out);
   return shuffle(hidden, seededRng(`${santaId}:flame`))
@@ -392,12 +413,15 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
     .eq("santa_id", game.santa_id)
     .eq("round", round);
   const votes = validVotes(roster, rows ?? []);
+  // La Magie s'est éteinte après la Nuit, des bougies brûlant encore : la partie continue.
+  const dark = game.magic <= 0 && round > NIGHT_ROUND;
   const res = resolveRound({
     round,
     magic: game.magic,
     startMagic: game.start_magic,
     players: roster,
     votes,
+    dark,
   });
   const { top, leaders } = tally(roster, votes);
   const names = displayNames(roster);
@@ -421,11 +445,27 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
       ? nightOfKrampus(after, res.after, round, NIGHT_SPARED, randomInt)
       : null;
   const recruits = new Set(night?.recruits ?? []);
+  // En partant, les Krampus emportent de la Magie (docs/14-magie-de-noel.md § La Nuit des Krampus).
+  const magic = night ? nightMagic(res.after, night.hidden) : res.after;
+  const projection = night ? Math.max(0, magic - night.hidden * SABOTAGE * (ROUNDS - round)) : 0;
+  // La même nuit, les Krampus démasqués reviennent en jeu, Pères Noël. Annoncé dans la gazette.
+  const returned = night ? after.filter((p) => p.out && p.role === "gr") : [];
+  const back = new Map(returned.map((p) => [p.id, p.outRound!]));
   const next = after.map((p) =>
-    recruits.has(p.id) ? { ...p, role: "gr" as const, since: round + 1, cert: null } : p,
+    recruits.has(p.id)
+      ? { ...p, role: "gr" as const, since: round + 1, cert: null }
+      : back.has(p.id)
+        ? { ...p, role: "pn" as const, since: round + 1, caught: back.get(p.id)!, out: false, outRound: null }
+        : p,
   );
   for (const id of recruits) {
     players.push({ id, secret: encryptSecret(scope(game.santa_id, id), { role: "gr", since: round + 1 }) });
+  }
+  for (const [id, caught] of back) {
+    players.push({
+      id,
+      secret: encryptSecret(scope(game.santa_id, id), { role: "pn", since: round + 1, caught }),
+    });
   }
 
   // La flamme : les premières flammes à la Nuit, puis le bilan de chaque semaine. Si la Magie
@@ -438,30 +478,43 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
         ? // Crée les premières flammes si personne n'est passé depuis la Nuit : elles comptent.
           flameStats(await ensureFlames(db, game, roster), round)
         : null;
-  const suspended = res.end === "zero" && round > NIGHT_ROUND && (flames?.lit ?? 0) > 0;
-  const end: Gazette["end"] = suspended ? "suspended" : res.end;
-  const winner = suspended ? null : res.winner;
+  // Avant la dernière semaine, elle continue, Magie éteinte, jusqu'à la dernière semaine.
+  const candles = res.end === "zero" && round > NIGHT_ROUND && (flames?.lit ?? 0) > 0;
+  const held = candles && !dark && round < ROUNDS;
+  const suspended = candles && !held;
+  const end: Gazette["end"] = held ? null : suspended ? "suspended" : res.end;
+  const winner = held || suspended ? null : res.winner;
 
   const gazette: Gazette = {
     round,
     before: res.before,
-    after: res.after,
+    after: magic,
     accusation: res.accusation,
     sabotage: res.sabotage,
     unmasked: res.unmasked ? { name: names.get(res.unmasked)!, role: res.unmaskedRole! } : null,
     missed: res.unmasked ? null : top === 0 ? "none" : leaders.length > 1 ? "tie" : "threshold",
     votes: votes.map((v) => ({ voter: names.get(v.voter)!, target: names.get(v.target)! })),
-    clue: res.end ? null : (fake ?? makeClue(round + 1, next, randomInt)),
+    clue: end ? null : (fake ?? makeClue(round + 1, next, randomInt)),
     certs: Boolean(certs?.size),
-    ...(night && recruits.size
-      ? { night: { recruits: recruits.size, hidden: night.hidden, projection: night.projection } }
+    ...(night
+      ? {
+          night: {
+            recruits: recruits.size,
+            hidden: night.hidden,
+            projection,
+            drain: res.after - magic,
+            ...(returned.length ? { returned: returned.map((p) => names.get(p.id)!) } : {}),
+          },
+        }
       : {}),
     ...(flames ? { flames } : {}),
+    ...(held ? { held: true } : {}),
+    ...(dark ? { dark: true } : {}),
     winner,
     end,
   };
   const done = await commit(db, game, {
-    game: { magic: res.after, round, ...(end ? { status: "over", ...(winner ? { winner } : {}) } : {}) },
+    game: { magic, round, ...(end ? { status: "over", ...(winner ? { winner } : {}) } : {}) },
     players,
     round: { round, data: gazette as unknown as Json },
   });
@@ -555,6 +608,7 @@ export async function sendPendingMails(santaId: string): Promise<void> {
               url,
               gazette,
               recruited: Boolean(gazette.night) && p.role === "gr" && p.since === gazette.round + 1,
+              returned: Boolean(gazette.night) && p.role === "pn" && p.since === gazette.round + 1,
             }),
       );
     }
@@ -628,22 +682,31 @@ export async function buildMagicView(
   );
   const flames = await ensureFlames(db, game, roster);
   const myFlame = flames.find((f) => f.holder === me.id) ?? null;
-  const mine = atouts.find((a) => a.participantId === participantId);
+  // Un pouvoir par rôle : celui du rôle actuel, et pour mémoire celui de l'ancien rôle.
+  const mine = atouts.find((a) => a.participantId === participantId && currentRole(me, a.round));
+  const old = atouts.find((a) => a.participantId === participantId && !currentRole(me, a.round));
+  const played = (a: Atout) => ({
+    kind: a.kind,
+    round: a.round,
+    ...(a.targets && a.found !== undefined
+      ? {
+          loupe: {
+            names: [names.get(a.targets[0])!, names.get(a.targets[1])!] as [string, string],
+            found: a.found,
+          },
+        }
+      : {}),
+    ...(a.clue ? { clue: a.clue } : {}),
+  });
+  const before = old ? { before: played(old) } : {};
   let atout: AtoutView;
   if (mine) {
-    atout = {
-      state: "used",
-      kind: mine.kind,
-      round: mine.round,
-      ...(mine.targets && mine.found !== undefined
-        ? { loupe: { names: [names.get(mine.targets[0])!, names.get(mine.targets[1])!], found: mine.found } }
-        : {}),
-      ...(mine.clue ? { clue: mine.clue } : {}),
-    };
+    atout = { state: "used", ...played(mine), ...before };
   } else if (!playing || (me.out && me.role === "gr")) {
-    atout = { state: "locked" };
+    atout = { state: "locked", ...before };
   } else {
     atout = {
+      ...before,
       state: "ready",
       options: me.role === "gr" ? fakeOptions(santaId, me.id, round!, roster) : [],
       fakeTaken: me.role === "gr" && atouts.some((a) => a.kind === "fausse_piste" && a.round === round),
@@ -663,7 +726,8 @@ export async function buildMagicView(
     me: {
       role: me.role,
       out: me.out,
-      recruited: me.since !== null,
+      recruited: me.since !== null && me.role === "gr",
+      returned: me.since !== null && me.role === "pn",
       cert: me.cert ? (names.get(me.cert) ?? null) : null,
       accomplices:
         me.role === "gr"
@@ -723,7 +787,7 @@ export async function magicTeaser(santaId: string, participantId: string): Promi
   const [{ data: me }, { count }] = await Promise.all([
     db
       .from("magic_players")
-      .select("out_role")
+      .select("out_role, secret")
       .eq("santa_id", santaId)
       .eq("participant_id", participantId)
       .maybeSingle(),
@@ -745,7 +809,10 @@ export async function magicTeaser(santaId: string, participantId: string): Promi
     startsAt: game.starts_at,
     deadline: round ? new Date(roundEnd(game, round)).toISOString() : null,
     voted: Boolean(count),
-    canVote: me.out_role !== "gr",
+    // Un Krampus démasqué revenu en jeu désigne de nouveau.
+    canVote:
+      me.out_role !== "gr" ||
+      parseSecret(decryptSecret(scope(santaId, participantId), me.secret))?.role === "pn",
   };
 }
 
@@ -803,7 +870,7 @@ export async function playAtout(
   if (!me || (me.out && me.role === "gr")) return "closed";
   if (!ATOUTS[me.role].includes(input.kind)) return "invalid";
   const atouts = await loadAtouts(db, santaId);
-  if (atouts.some((a) => a.participantId === me.id)) return "used";
+  if (atouts.some((a) => a.participantId === me.id && currentRole(me, a.round))) return "used";
 
   let secret: Omit<Atout, "participantId" | "round">;
   if (input.kind === "loupe") {
@@ -983,9 +1050,7 @@ export async function revealMagic(santaId: string): Promise<boolean> {
     const roster = await loadRoster(db, santaId);
     const history = await resolvedRounds(db, game);
     const hiddenAt = (round: number) =>
-      roster
-        .filter((r) => roleAt(r, round) === "gr" && (r.outRound === null || r.outRound >= round))
-        .map((r) => r.id);
+      roster.filter((r) => roleAt(r, round) === "gr" && inGameAt(r, round)).map((r) => r.id);
     const flairs = flair(history.map((h) => ({ votes: h.votes, hiddenKrampus: hiddenAt(h.round) })));
     const points = playerPoints(roster, history);
     const rows: RevealRow[] = roster

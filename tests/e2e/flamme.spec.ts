@@ -159,8 +159,21 @@ test("La Nuit des Krampus, la flamme et le Miracle de Noël", async ({ page }, i
   await expect(theirs).toContainText("Votre bougie brûle.", { timeout: 15_000 });
 
   // Semaine 4 sans désignation : 2 − 3 Krampus cachés au moins = 0. La Magie s'éteint, mais
-  // trois bougies brûlent : la victoire attend la révélation.
+  // trois bougies brûlent : la partie continue, Magie éteinte, jusqu'à la semaine 5.
   await rewind(santaId, 4);
+  await page.reload();
+  await expect(page.getByText(/^Semaine 5 sur 5/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/la partie continue jusqu'à la dernière semaine/).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Gazette" })).toContainText("La Magie de Noël s'est éteinte");
+  const { data: held } = await db
+    .from("magic_games")
+    .select("status, winner, magic, round")
+    .eq("santa_id", santaId)
+    .single();
+  expect(held).toEqual({ status: "playing", winner: null, magic: 0, round: 4 });
+
+  // Semaine 5 : la Magie reste éteinte, la victoire attend la révélation.
+  await rewind(santaId, 5);
   await page.reload();
   await expect(page.getByText(/^Partie terminée/)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/des bougies brûlent encore/).first()).toBeVisible();

@@ -8,7 +8,9 @@ import { CERT_ROUND, ROUNDS } from "@/lib/magic/engine";
 import {
   CAMP_LABEL,
   INTRO_LETTER,
+  DARK_TEXT,
   RECRUITED_TEXT,
+  RETURNED_TEXT,
   RULES,
   ROLE_HOWTO,
   ROLE_LABEL,
@@ -99,6 +101,11 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
           <section aria-label="Compteur de Magie" className="flex justify-center">
             <MagicGlobe value={view.magic} max={view.startMagic} />
           </section>
+          {view.status === "playing" && view.magic <= 0 ? (
+            <p className="m-0 -mt-4 text-center text-[15px] leading-relaxed text-[var(--mg-soft)]">
+              {DARK_TEXT}
+            </p>
+          ) : null}
           <section aria-label="Mon rôle" className="flex flex-col gap-5">
             <h2 className="mg-role-heading m-0">Votre rôle</h2>
             <RoleCard role={view.me.role} flipped={flipped} onFlip={flip} />
@@ -219,6 +226,12 @@ function RoleDetails({ view }: { view: MagicView }) {
         <Note>
           <span className="mg-kicker block">La Nuit des Krampus</span>
           {RECRUITED_TEXT}
+        </Note>
+      ) : null}
+      {me.returned && !me.out ? (
+        <Note>
+          <span className="mg-kicker block">La Nuit des Krampus</span>
+          {RETURNED_TEXT}
         </Note>
       ) : null}
       {me.out ? (
@@ -498,6 +511,9 @@ function Backstage({ backstage }: { backstage: NonNullable<MagicView["backstage"
             : "Aucun Krampus au début de la partie."}{" "}
           {backstage.recruits.length
             ? `Pendant la Nuit des Krampus, ${list(backstage.recruits)} ${backstage.recruits.length > 1 ? "ont rejoint leurs rangs" : "a rejoint leurs rangs"}.`
+            : ""}{" "}
+          {backstage.returned.length
+            ? `Cette même nuit, les lutins ont rendu ${backstage.returned.length > 1 ? "leur" : "son"} bonnet rouge à ${list(backstage.returned)}.`
             : ""}
         </p>
       </div>

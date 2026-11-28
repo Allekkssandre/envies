@@ -80,8 +80,8 @@ export type PlayedAtout = {
 };
 
 /**
- * Un pouvoir par rôle : après un changement de camp à la Nuit des Krampus, le pouvoir du nouveau
- * rôle s'ajoute ; `before` garde celui joué avec l'ancien rôle, pour mémoire.
+ * Un pouvoir par acte : à la Nuit des Krampus, chacun en reçoit un nouveau, celui de son rôle du
+ * moment ; `before` garde celui joué avant la Nuit, pour mémoire.
  */
 export type AtoutView = { before?: PlayedAtout } & (
   | { state: "locked" }

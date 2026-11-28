@@ -90,10 +90,10 @@ export function AtoutPanel({
   const [option, setOption] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   const { atout } = view;
-  // Le pouvoir joué avec l'ancien rôle, avant la Nuit des Krampus.
+  // Le pouvoir joué avant la Nuit des Krampus.
   const before = atout.before ? (
     <div className="flex flex-col gap-1">
-      <p className="mg-kicker m-0">Avec votre ancien rôle · {ATOUT_NAME[atout.before.kind]}</p>
+      <p className="mg-kicker m-0">Avant la Nuit des Krampus · {ATOUT_NAME[atout.before.kind]}</p>
       <p className={soft}>{atoutResultText(atout.before)}</p>
     </div>
   ) : null;
@@ -153,7 +153,7 @@ export function AtoutPanel({
     <Panel title="Votre pouvoir" tone="velours" icon={<Sparkles aria-hidden="true" size={22} />}>
       <p className={soft}>
         {atout.before
-          ? "Votre nouveau rôle vous donne un nouveau pouvoir. Facultatif, et une seule fois. Personne ne saura que vous l'avez joué."
+          ? "Les lutins vous ont rendu un pouvoir pour la fin de la partie. Facultatif, et une seule fois. Personne ne saura que vous l'avez joué."
           : "Facultatif, et une seule fois dans toute la partie. Personne ne saura que vous l'avez joué."}
       </p>
       {before}

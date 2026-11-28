@@ -161,6 +161,7 @@ export function nightStory(night: NonNullable<Gazette["night"]>): string[] {
     night.recruits ? `${recruits} ${hidden}` : hidden,
     ...(returned ? [returned] : []),
     projection,
+    "Pour la fin de la partie, les lutins ont rendu à chacun un pouvoir, celui de son rôle.",
     "Les secrets des lutins disaient vrai quand ils ont été donnés. Depuis, certains ont changé de camp.",
     "Les lutins murmurent pourtant qu'une flamme confiée de main en main peut sauver Noël à la dernière seconde.",
   ];

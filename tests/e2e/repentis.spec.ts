@@ -201,8 +201,8 @@ test("La Nuit des Krampus : un Krampus démasqué revient en Père Noël", async
 
   // Nouveau rôle, nouveau pouvoir : il joue la Loupe, l'Alibi de son ancien rôle reste en mémoire.
   const atout = page.getByRole("region", { name: "Votre pouvoir" });
-  await expect(atout).toContainText("Votre nouveau rôle vous donne un nouveau pouvoir.");
-  await expect(atout).toContainText("Avec votre ancien rôle · L'Alibi");
+  await expect(atout).toContainText("Les lutins vous ont rendu un pouvoir pour la fin de la partie.");
+  await expect(atout).toContainText("Avant la Nuit des Krampus · L'Alibi");
   const [x, y] = voters.map((id) => byId.get(id)!.first_name);
   await atout.getByRole("button", { name: x!, exact: true }).click();
   await atout.getByRole("button", { name: y!, exact: true }).click();
@@ -214,11 +214,26 @@ test("La Nuit des Krampus : un Krampus démasqué revient en Père Noël", async
   const recruit = [...after].find(([, s]) => s.role === "gr" && (s as { since?: number }).since === 4)![0];
   await page.goto(pathOf(recruit));
   const theirs = page.getByRole("region", { name: "Votre pouvoir" });
-  await expect(theirs).toContainText("Avec votre ancien rôle · La Loupe", { timeout: 15_000 });
+  await expect(theirs).toContainText("Avant la Nuit des Krampus · La Loupe", { timeout: 15_000 });
   await theirs.getByRole("radio", { name: /^L'Alibi/ }).click();
   await theirs.getByRole("button", { name: "Jouer l'alibi" }).click();
   await theirs.getByRole("button", { name: "Oui, jouer l'alibi" }).click();
   await expect(theirs).toContainText("Votre alibi vous couvre les semaines 4 et 5", { timeout: 15_000 });
+
+  // Un Père Noël resté fidèle reçoit lui aussi une nouvelle Loupe.
+  const faithful = [...after].find(
+    ([id, s]) => id !== krampus && s.role === "pn" && !(s as { since?: number }).since,
+  )![0];
+  await page.goto(pathOf(faithful));
+  const loyal = page.getByRole("region", { name: "Votre pouvoir" });
+  await expect(loyal).toContainText("Les lutins vous ont rendu un pouvoir pour la fin de la partie.", {
+    timeout: 15_000,
+  });
+  await expect(loyal).toContainText("Avant la Nuit des Krampus · La Loupe");
+  await expect(loyal.getByRole("button", { name: "Jouer la loupe" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Gazette" })).toContainText(
+    "les lutins ont rendu à chacun un pouvoir",
+  );
 
   // Les autres le voient de nouveau parmi les joueurs à désigner.
   await page.goto(pathOf(voters[0]!));

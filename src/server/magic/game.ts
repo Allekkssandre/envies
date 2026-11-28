@@ -102,6 +102,19 @@ async function loadRoster(db: Db, santaId: string): Promise<Entry[]> {
   });
 }
 
+/**
+ * Rôle d'un joueur, pour l'organisation seulement (page de contrôle temporaire).
+ * L'appelant doit avoir vérifié l'accès de l'organisation.
+ */
+export async function roleForOrganizer(
+  santaId: string,
+  participantId: string,
+): Promise<{ name: string; role: Role; out: boolean } | null> {
+  const roster = await loadRoster(getServiceDb(), santaId);
+  const entry = roster.find((r) => r.id === participantId);
+  return entry ? { name: entry.firstName, role: entry.role, out: entry.out } : null;
+}
+
 type Commit = {
   game?: Record<string, Json>;
   players?: { id: string; secret?: string; out_round?: number; out_role?: Role }[];

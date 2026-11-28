@@ -9,6 +9,7 @@ const names = new Map([
   ["d", "David"],
   ["k", "Kim"],
   ["r", "Rémi"],
+  ["e", "Ève"],
 ]);
 const players = [
   { id: "a", role: "pn" as const },
@@ -17,6 +18,7 @@ const players = [
   { id: "d", role: "pn" as const },
   { id: "k", role: "gr" as const },
   { id: "r", role: "gr" as const, since: 4 },
+  { id: "e", role: "pn" as const, since: 4 },
 ];
 const flame = (holder: string, patch: Partial<Flame> = {}): Flame => ({
   holder,
@@ -30,8 +32,9 @@ const flame = (holder: string, patch: Partial<Flame> = {}): Flame => ({
 describe("les coulisses", () => {
   it("distinguent les Krampus de départ et les recrues de la Nuit", () => {
     const b = buildBackstage({ players, names, flames: [], atouts: [] });
-    expect(b.krampus).toEqual(["Kim"]);
+    expect(b.krampus).toEqual(["Kim", "Ève"]);
     expect(b.recruits).toEqual(["Rémi"]);
+    expect(b.returned).toEqual(["Ève"]);
   });
 
   it("suivent chaque flamme de main en main depuis les lutins, sans nommer les premiers porteurs", () => {

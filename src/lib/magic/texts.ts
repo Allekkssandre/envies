@@ -151,8 +151,15 @@ export function nightStory(night: NonNullable<Gazette["night"]>): string[] {
     night.projection <= 0
       ? "À ce rythme, si personne ne les démasque, la Magie de Noël s'éteindra avant la fin de la partie."
       : `À ce rythme, si personne ne les démasque, il ne restera que ${points(night.projection)} de Magie à la fin de la partie.`;
+  const names = night.returned ?? [];
+  const returned = names.length
+    ? names.length > 1
+      ? `Dans le même temps, les lutins ont rendu leur bonnet rouge à ${names.slice(0, -1).join(", ")} et ${names[names.length - 1]} : ils rejoignent les Pères Noël et reprennent leur place dans la partie.`
+      : `Dans le même temps, les lutins ont rendu son bonnet rouge à ${names[0]} : il rejoint les Pères Noël et reprend sa place dans la partie.`
+    : null;
   return [
-    `${recruits} ${hidden}`,
+    night.recruits ? `${recruits} ${hidden}` : hidden,
+    ...(returned ? [returned] : []),
     projection,
     "Les secrets des lutins disaient vrai quand ils ont été donnés. Depuis, certains ont changé de camp.",
     "Les lutins murmurent pourtant qu'une flamme confiée de main en main peut sauver Noël à la dernière seconde.",
@@ -184,6 +191,9 @@ export function flameStory(g: Pick<Gazette, "flames" | "night" | "end">): string
 }
 
 /** Pour le joueur recruté pendant la Nuit des Krampus, sur sa page et dans son mail. */
+export const RETURNED_TEXT =
+  "Cette nuit, les lutins vous ont rendu votre bonnet rouge. Vous voilà Père Noël : vous pouvez de nouveau désigner, et vous jouez désormais pour sauver la Magie de Noël.";
+
 export const RECRUITED_TEXT =
   "Cette nuit, les Krampus vous ont recruté. Vous êtes désormais un Krampus : chaque semaine où vous restez caché, vous éteignez de la Magie. Les autres Krampus vous connaissent, et vous les connaissez. Personne d'autre ne le sait.";
 

@@ -75,6 +75,18 @@ des Pères Noël encore cachés (`nightOfKrampus`, `src/lib/magic/engine.ts`) :
   glisse la rumeur de la flamme. Chaque recrue reçoit en plus, dans son mail et sur sa page, le
   texte `RECRUITED_TEXT`.
 
+La même nuit, chaque Krampus démasqué revient en jeu, Père Noël :
+
+- son secret devient `{ role: "pn", since: 4, caught }`, `caught` étant la semaine de son
+  démasquage. `out_round` reste en base (la fonction `magic_commit` ne l'efface pas) :
+  `loadRoster` ne le considère plus hors jeu quand `out_round` vaut `caught` ;
+- il n'est jamais recruté la même nuit, et ne compte pas parmi les Krampus cachés de la projection ;
+- l'historique ne change pas : son démasquage rapporte toujours aux Pères Noël qui l'ont désigné,
+  et il reste hors jeu entre son démasquage et la Nuit (`inGameAt`, `unmaskedAt`) ;
+- la gazette l'annonce par son nom (`night.returned`), il reçoit `RETURNED_TEXT` dans son mail et
+  sur sa page, désigne de nouveau et peut recevoir une flamme. Les coulisses le comptent parmi les
+  Krampus du début et le citent comme revenu du côté des Pères Noël.
+
 Sans migration : le rôle vit dans le secret chiffré, réécrit par `magic_commit`.
 
 ## La flamme et le Miracle

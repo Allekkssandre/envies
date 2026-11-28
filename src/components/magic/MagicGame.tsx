@@ -9,6 +9,7 @@ import {
   CAMP_LABEL,
   INTRO_LETTER,
   RECRUITED_TEXT,
+  RETURNED_TEXT,
   RULES,
   ROLE_HOWTO,
   ROLE_LABEL,
@@ -219,6 +220,12 @@ function RoleDetails({ view }: { view: MagicView }) {
         <Note>
           <span className="mg-kicker block">La Nuit des Krampus</span>
           {RECRUITED_TEXT}
+        </Note>
+      ) : null}
+      {me.returned && !me.out ? (
+        <Note>
+          <span className="mg-kicker block">La Nuit des Krampus</span>
+          {RETURNED_TEXT}
         </Note>
       ) : null}
       {me.out ? (
@@ -498,6 +505,9 @@ function Backstage({ backstage }: { backstage: NonNullable<MagicView["backstage"
             : "Aucun Krampus au début de la partie."}{" "}
           {backstage.recruits.length
             ? `Pendant la Nuit des Krampus, ${list(backstage.recruits)} ${backstage.recruits.length > 1 ? "ont rejoint leurs rangs" : "a rejoint leurs rangs"}.`
+            : ""}{" "}
+          {backstage.returned.length
+            ? `Cette même nuit, ${list(backstage.returned)} ${backstage.returned.length > 1 ? "sont revenus" : "est revenu"} du côté des Pères Noël.`
             : ""}
         </p>
       </div>

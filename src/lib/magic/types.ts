@@ -21,7 +21,8 @@ export type Gazette = {
   /** Les secrets personnels viennent d'être distribués. */
   certs: boolean;
   /** La Nuit des Krampus : recrues de la nuit, Krampus cachés après elle, Magie projetée. */
-  night?: { recruits: number; hidden: number; projection: number };
+  /** `returned` : Krampus démasqués revenus en jeu, Pères Noël, cette nuit-là. */
+  night?: { recruits: number; hidden: number; projection: number; returned?: string[] };
   /** Bougies allumées en tout, flammes soufflées cette semaine (après la Nuit des Krampus). */
   flames?: { lit: number; blown: number };
   winner: Role | null;
@@ -108,6 +109,8 @@ export type MagicView = {
     out: boolean;
     /** Recruté par les Krampus pendant la Nuit des Krampus. */
     recruited: boolean;
+    /** Krampus démasqué revenu en jeu, Père Noël, à la Nuit des Krampus. */
+    returned: boolean;
     /** Secret personnel : un joueur qui n'est pas un Krampus. */
     cert: string | null;
     /** Krampus seulement : les autres Krampus. */

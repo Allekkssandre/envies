@@ -8,6 +8,7 @@ import { CERT_ROUND, ROUNDS } from "@/lib/magic/engine";
 import {
   CAMP_LABEL,
   INTRO_LETTER,
+  RECRUITED_TEXT,
   RULES,
   ROLE_HOWTO,
   ROLE_LABEL,
@@ -211,6 +212,12 @@ function RoleDetails({ view }: { view: MagicView }) {
   const certSoon = (view.status === "waiting" || (view.round ?? 0) <= CERT_ROUND) && !me.cert;
   return (
     <div className="flex flex-col gap-3">
+      {me.recruited && !me.out ? (
+        <Note>
+          <span className="mg-kicker block">La Nuit des Krampus</span>
+          {RECRUITED_TEXT}
+        </Note>
+      ) : null}
       {me.out ? (
         <Note>
           {me.role === "gr"

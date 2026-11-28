@@ -4,6 +4,9 @@ import { after } from "next/server";
 import {
   ATOUTS,
   CERT_ROUND,
+  NIGHT_ROUND,
+  nightOfKrampus,
+  roleAt,
   MAX_PLAYERS,
   MIN_PLAYERS,
   assignRoles,
@@ -60,17 +63,37 @@ const DAY = 24 * 60 * 60 * 1000;
 
 const scope = (santaId: string, participantId: string) => `${santaId}:${participantId}:magic`;
 
-type Secret = { role: Role; cert?: string };
+/** `since` : semaine depuis laquelle un Père Noël recruté pendant la Nuit des Krampus est Krampus. */
+type Secret = { role: Role; cert?: string; since?: number };
 
 function parseSecret(value: unknown): Secret | null {
   if (typeof value !== "object" || value === null) return null;
-  const { role, cert } = value as Record<string, unknown>;
+  const { role, cert, since } = value as Record<string, unknown>;
   if (role !== "pn" && role !== "gr") return null;
-  return typeof cert === "string" ? { role, cert } : { role };
+  return {
+    role,
+    ...(typeof cert === "string" ? { cert } : {}),
+    ...(typeof since === "number" ? { since } : {}),
+  };
 }
 
+/**
+ * Jamais recrutés pendant la Nuit des Krampus (choix de l'organisation pour cette partie).
+ * Identifiants de participants : sans effet sur les autres parties.
+ */
+const NIGHT_SPARED: ReadonlySet<string> = new Set([
+  "282c430d-4d1f-4c88-a771-21197db14969",
+  "07a0bb3b-c644-46b3-9ba1-41682ea5db00",
+]);
+
 export type Entry = Person &
-  Player & { email: string; tokenEnc: string | null; cert: string | null; outRound: number | null };
+  Player & {
+    email: string;
+    tokenEnc: string | null;
+    cert: string | null;
+    outRound: number | null;
+    since: number | null;
+  };
 
 async function loadRoster(db: Db, santaId: string): Promise<Entry[]> {
   const [{ data: players }, { data: people }] = await Promise.all([
@@ -97,22 +120,10 @@ async function loadRoster(db: Db, santaId: string): Promise<Entry[]> {
         cert: secret.cert ?? null,
         out: row.out_round !== null,
         outRound: row.out_round,
+        since: secret.since ?? null,
       },
     ];
   });
-}
-
-/**
- * Rôle d'un joueur, pour l'organisation seulement (page de contrôle temporaire).
- * L'appelant doit avoir vérifié l'accès de l'organisation.
- */
-export async function roleForOrganizer(
-  santaId: string,
-  participantId: string,
-): Promise<{ name: string; role: Role; out: boolean } | null> {
-  const roster = await loadRoster(getServiceDb(), santaId);
-  const entry = roster.find((r) => r.id === participantId);
-  return entry ? { name: entry.firstName, role: entry.role, out: entry.out } : null;
 }
 
 type Commit = {
@@ -233,6 +244,20 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
     players.push({ id, secret: encryptSecret(scope(game.santa_id, id), { role: p.role, cert }) });
   }
 
+  // La Nuit des Krampus : des Pères Noël cachés deviennent Krampus pour les semaines suivantes.
+  // Leur sabotage ne compte qu'à partir de la semaine prochaine ; leur ancien secret est retiré.
+  const night =
+    round === NIGHT_ROUND && !res.end
+      ? nightOfKrampus(after, res.after, round, NIGHT_SPARED, randomInt)
+      : null;
+  const recruits = new Set(night?.recruits ?? []);
+  const next = after.map((p) =>
+    recruits.has(p.id) ? { ...p, role: "gr" as const, since: round + 1, cert: null } : p,
+  );
+  for (const id of recruits) {
+    players.push({ id, secret: encryptSecret(scope(game.santa_id, id), { role: "gr", since: round + 1 }) });
+  }
+
   const gazette: Gazette = {
     round,
     before: res.before,
@@ -242,8 +267,11 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
     unmasked: res.unmasked ? { name: names.get(res.unmasked)!, role: res.unmaskedRole! } : null,
     missed: res.unmasked ? null : top === 0 ? "none" : leaders.length > 1 ? "tie" : "threshold",
     votes: votes.map((v) => ({ voter: names.get(v.voter)!, target: names.get(v.target)! })),
-    clue: res.end ? null : (fake ?? makeClue(round + 1, after, randomInt)),
+    clue: res.end ? null : (fake ?? makeClue(round + 1, next, randomInt)),
     certs: Boolean(certs?.size),
+    ...(night && recruits.size
+      ? { night: { recruits: recruits.size, hidden: night.hidden, projection: night.projection } }
+      : {}),
     winner: res.winner,
     end: res.end,
   };
@@ -336,7 +364,12 @@ export async function sendPendingMails(santaId: string): Promise<void> {
       await mailEveryone(db, santaId, (p, url, title) =>
         gazette.round === 0
           ? openingMail(p.email, p.firstName, { title, url, startsAt: game.starts_at, gazette })
-          : gazetteMail(p.email, p.firstName, { title, url, gazette }),
+          : gazetteMail(p.email, p.firstName, {
+              title,
+              url,
+              gazette,
+              recruited: Boolean(gazette.night) && p.role === "gr" && p.since === gazette.round + 1,
+            }),
       );
     }
   }
@@ -431,6 +464,7 @@ export async function buildMagicView(
     me: {
       role: me.role,
       out: me.out,
+      recruited: me.since !== null,
       cert: me.cert ? (names.get(me.cert) ?? null) : null,
       accomplices:
         me.role === "gr"
@@ -740,7 +774,9 @@ export async function revealMagic(santaId: string): Promise<boolean> {
     const roster = await loadRoster(db, santaId);
     const history = await resolvedRounds(db, game);
     const hiddenAt = (round: number) =>
-      roster.filter((r) => r.role === "gr" && (r.outRound === null || r.outRound >= round)).map((r) => r.id);
+      roster
+        .filter((r) => roleAt(r, round) === "gr" && (r.outRound === null || r.outRound >= round))
+        .map((r) => r.id);
     const flairs = flair(history.map((h) => ({ votes: h.votes, hiddenKrampus: hiddenAt(h.round) })));
     const points = playerPoints(roster, history);
     const rows: RevealRow[] = roster

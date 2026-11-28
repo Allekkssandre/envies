@@ -57,6 +57,26 @@ Tables :
 - `magic_letters` : reste de l'ancien courrier des lecteurs, retiré du jeu (2026-11-16), plus lu ni écrit ;
 - `magic_notes`.
 
+## La Nuit des Krampus
+
+À la fin de la semaine 3 (`NIGHT_ROUND`), si la partie continue, les Krampus recrutent en secret
+des Pères Noël encore cachés (`nightOfKrampus`, `src/lib/magic/engine.ts`) :
+
+- juste assez pour que, sans démasquage, le sabotage des semaines restantes éteigne la Magie :
+  au moins une recrue, au plus la moitié des Pères Noël qui peuvent l'être ;
+- jamais un joueur démasqué, ni un joueur épargné par l'organisation (`NIGHT_SPARED`,
+  `src/server/magic/game.ts`) ;
+- la recrue devient Krampus à partir de la semaine 4 (`since` dans son secret chiffré) : elle
+  sabote, connaît les autres Krampus et peut jouer un pouvoir de Krampus si elle n'a pas déjà joué
+  sa Loupe. Son secret personnel est retiré ;
+- rien n'est rétroactif : points et flair se calculent avec le rôle de chaque semaine (`roleAt`) ;
+- la gazette de la semaine 3 annonce la nuit, le nombre de recrues, le nombre de Krampus cachés et
+  la Magie projetée, prévient que les secrets des lutins disaient vrai quand ils ont été donnés, et
+  glisse la rumeur de la flamme. Chaque recrue reçoit en plus, dans son mail et sur sa page, le
+  texte `RECRUITED_TEXT`.
+
+Sans migration : le rôle vit dans le secret chiffré, réécrit par `magic_commit`.
+
 ## Points personnels et classement
 
 À côté de la Magie, commune à tous, chacun marque des points pour lui. Ils ne changent rien à la Magie ni à la victoire d'un camp. `playerPoints` dans `engine.ts`, semaine par semaine, sur les semaines résolues :

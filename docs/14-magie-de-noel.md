@@ -87,6 +87,10 @@ La même nuit, chaque Krampus démasqué revient en jeu, Père Noël :
   sur sa page, désigne de nouveau et peut recevoir une flamme. Les coulisses le comptent parmi les
   Krampus du début et le citent comme revenu du côté des Pères Noël.
 
+Un pouvoir par rôle : qui change de camp à la Nuit (recrue ou Krampus revenu) peut jouer le
+pouvoir de son nouveau rôle, même s'il a déjà joué celui de l'ancien. Sa page garde le résultat de
+l'ancien pour mémoire (`AtoutView.before`). Clé de `magic_atouts` : `(participant_id, round)`.
+
 Sans migration : le rôle vit dans le secret chiffré, réécrit par `magic_commit`.
 
 ## La flamme et le Miracle

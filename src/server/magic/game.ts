@@ -201,6 +201,9 @@ type Atout = {
   clue?: Clue;
 };
 
+/** Pouvoir joué avec le rôle actuel (et non avant un changement de camp à la Nuit des Krampus). */
+const currentRole = (me: { since: number | null }, round: number) => !me.since || round >= me.since;
+
 async function loadAtouts(db: Db, santaId: string): Promise<Atout[]> {
   const { data } = await db
     .from("magic_atouts")
@@ -659,22 +662,31 @@ export async function buildMagicView(
   );
   const flames = await ensureFlames(db, game, roster);
   const myFlame = flames.find((f) => f.holder === me.id) ?? null;
-  const mine = atouts.find((a) => a.participantId === participantId);
+  // Un pouvoir par rôle : celui du rôle actuel, et pour mémoire celui de l'ancien rôle.
+  const mine = atouts.find((a) => a.participantId === participantId && currentRole(me, a.round));
+  const old = atouts.find((a) => a.participantId === participantId && !currentRole(me, a.round));
+  const played = (a: Atout) => ({
+    kind: a.kind,
+    round: a.round,
+    ...(a.targets && a.found !== undefined
+      ? {
+          loupe: {
+            names: [names.get(a.targets[0])!, names.get(a.targets[1])!] as [string, string],
+            found: a.found,
+          },
+        }
+      : {}),
+    ...(a.clue ? { clue: a.clue } : {}),
+  });
+  const before = old ? { before: played(old) } : {};
   let atout: AtoutView;
   if (mine) {
-    atout = {
-      state: "used",
-      kind: mine.kind,
-      round: mine.round,
-      ...(mine.targets && mine.found !== undefined
-        ? { loupe: { names: [names.get(mine.targets[0])!, names.get(mine.targets[1])!], found: mine.found } }
-        : {}),
-      ...(mine.clue ? { clue: mine.clue } : {}),
-    };
+    atout = { state: "used", ...played(mine), ...before };
   } else if (!playing || (me.out && me.role === "gr")) {
-    atout = { state: "locked" };
+    atout = { state: "locked", ...before };
   } else {
     atout = {
+      ...before,
       state: "ready",
       options: me.role === "gr" ? fakeOptions(santaId, me.id, round!, roster) : [],
       fakeTaken: me.role === "gr" && atouts.some((a) => a.kind === "fausse_piste" && a.round === round),
@@ -838,7 +850,7 @@ export async function playAtout(
   if (!me || (me.out && me.role === "gr")) return "closed";
   if (!ATOUTS[me.role].includes(input.kind)) return "invalid";
   const atouts = await loadAtouts(db, santaId);
-  if (atouts.some((a) => a.participantId === me.id)) return "used";
+  if (atouts.some((a) => a.participantId === me.id && currentRole(me, a.round))) return "used";
 
   let secret: Omit<Atout, "participantId" | "round">;
   if (input.kind === "loupe") {

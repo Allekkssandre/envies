@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { createDecipheriv, createHash } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import path from "node:path";
 import { db, skipWithoutDb } from "./helpers";
 
@@ -55,6 +55,21 @@ function secretOf(santaId: string, participantId: string, stored: string): { rol
   decipher.setAuthTag(Buffer.from(tag!, "base64url"));
   const text = Buffer.concat([decipher.update(Buffer.from(body!, "base64url")), decipher.final()]);
   return JSON.parse(text.toString("utf8")) as { role?: string };
+}
+
+/** Pouvoir déjà joué, chiffré comme le serveur. */
+function atoutSecret(santaId: string, participantId: string, value: object): string {
+  const key = createHash("sha256").update(`envies-santa:${process.env.SANTA_SECRET_KEY}`).digest();
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(Buffer.from(`${santaId}:${participantId}:atout`));
+  const body = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
+  return [
+    "v1",
+    iv.toString("base64url"),
+    body.toString("base64url"),
+    cipher.getAuthTag().toString("base64url"),
+  ].join(".");
 }
 
 async function secrets(santaId: string) {
@@ -127,6 +142,22 @@ test("La Nuit des Krampus : un Krampus démasqué revient en Père Noël", async
     .from("magic_votes")
     .insert(voters.map((voter) => ({ santa_id: santaId, round: 1, voter, target: krampus })));
   const name = byId.get(krampus)!.first_name;
+  // Tout le monde a déjà joué son pouvoir en semaine 1 : Alibi pour les Krampus, Loupe sinon.
+  const ids = [...before.keys()];
+  await db.from("magic_atouts").insert(
+    [...before].map(([id, s]) => ({
+      santa_id: santaId,
+      participant_id: id,
+      round: 1,
+      secret: atoutSecret(
+        santaId,
+        id,
+        s.role === "gr"
+          ? { kind: "alibi" }
+          : { kind: "loupe", targets: ids.filter((x) => x !== id).slice(0, 2), found: false },
+      ),
+    })),
+  );
 
   // Fin de la semaine 3 : la Nuit des Krampus. Il revient, Père Noël, et ne peut pas être recruté.
   await rewind(santaId, 3);
@@ -167,6 +198,27 @@ test("La Nuit des Krampus : un Krampus démasqué revient en Père Noël", async
   const other = byId.get(voters[1]!)!.first_name;
   await panel.getByRole("button", { name: other, exact: true }).click();
   await expect(panel).toContainText(`Vous soupçonnez ${other}.`, { timeout: 15_000 });
+
+  // Nouveau rôle, nouveau pouvoir : il joue la Loupe, l'Alibi de son ancien rôle reste en mémoire.
+  const atout = page.getByRole("region", { name: "Votre pouvoir" });
+  await expect(atout).toContainText("Votre nouveau rôle vous donne un nouveau pouvoir.");
+  await expect(atout).toContainText("Avec votre ancien rôle · L'Alibi");
+  const [x, y] = voters.map((id) => byId.get(id)!.first_name);
+  await atout.getByRole("button", { name: x!, exact: true }).click();
+  await atout.getByRole("button", { name: y!, exact: true }).click();
+  await atout.getByRole("button", { name: "Jouer la loupe" }).click();
+  await atout.getByRole("button", { name: "Oui, jouer la loupe" }).click();
+  await expect(atout).toContainText(`les lutins ont regardé de près ${x} et ${y}`, { timeout: 15_000 });
+
+  // Une recrue de la Nuit, qui avait joué sa Loupe, peut jouer un pouvoir de Krampus.
+  const recruit = [...after].find(([, s]) => s.role === "gr" && (s as { since?: number }).since === 4)![0];
+  await page.goto(pathOf(recruit));
+  const theirs = page.getByRole("region", { name: "Votre pouvoir" });
+  await expect(theirs).toContainText("Avec votre ancien rôle · La Loupe", { timeout: 15_000 });
+  await theirs.getByRole("radio", { name: /^L'Alibi/ }).click();
+  await theirs.getByRole("button", { name: "Jouer l'alibi" }).click();
+  await theirs.getByRole("button", { name: "Oui, jouer l'alibi" }).click();
+  await expect(theirs).toContainText("Votre alibi vous couvre les semaines 4 et 5", { timeout: 15_000 });
 
   // Les autres le voient de nouveau parmi les joueurs à désigner.
   await page.goto(pathOf(voters[0]!));

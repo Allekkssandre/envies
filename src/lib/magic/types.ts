@@ -72,7 +72,18 @@ export type PointLineView = { kind: PointKind; round: number; points: number; ta
 export type NoteMark = "suspect" | "innocent";
 
 /** L'atout du joueur, vu par lui seul. */
-export type AtoutView =
+export type PlayedAtout = {
+  kind: AtoutKind;
+  round: number;
+  loupe?: { names: [string, string]; found: boolean };
+  clue?: Clue;
+};
+
+/**
+ * Un pouvoir par rôle : après un changement de camp à la Nuit des Krampus, le pouvoir du nouveau
+ * rôle s'ajoute ; `before` garde celui joué avec l'ancien rôle, pour mémoire.
+ */
+export type AtoutView = { before?: PlayedAtout } & (
   | { state: "locked" }
   | {
       state: "ready";
@@ -81,13 +92,8 @@ export type AtoutView =
       /** Krampus : un autre Krampus a déjà préparé une fausse piste cette semaine. */
       fakeTaken: boolean;
     }
-  | {
-      state: "used";
-      kind: AtoutKind;
-      round: number;
-      loupe?: { names: [string, string]; found: boolean };
-      clue?: Clue;
-    };
+  | ({ state: "used" } & PlayedAtout)
+);
 
 export type MagicStatus = "waiting" | "playing" | "over" | "revealed";
 

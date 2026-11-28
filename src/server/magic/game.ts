@@ -201,11 +201,8 @@ type Atout = {
   clue?: Clue;
 };
 
-/**
- * Un pouvoir par acte : avant la Nuit des Krampus (semaines 1 à 3), puis après (semaines 4 et 5).
- * À la Nuit, les lutins rendent à chacun un pouvoir, celui de son rôle du moment.
- */
-const sameAct = (a: number, b: number) => a > NIGHT_ROUND === b > NIGHT_ROUND;
+/** Pouvoir joué avec le rôle actuel (et non avant un changement de camp à la Nuit des Krampus). */
+const currentRole = (me: { since: number | null }, round: number) => !me.since || round >= me.since;
 
 async function loadAtouts(db: Db, santaId: string): Promise<Atout[]> {
   const { data } = await db
@@ -665,10 +662,9 @@ export async function buildMagicView(
   );
   const flames = await ensureFlames(db, game, roster);
   const myFlame = flames.find((f) => f.holder === me.id) ?? null;
-  // Un pouvoir par acte : celui de l'acte en cours, et pour mémoire celui d'avant la Nuit.
-  const now = round ?? game.round;
-  const mine = atouts.find((a) => a.participantId === participantId && sameAct(a.round, now));
-  const old = atouts.find((a) => a.participantId === participantId && !sameAct(a.round, now));
+  // Un pouvoir par rôle : celui du rôle actuel, et pour mémoire celui de l'ancien rôle.
+  const mine = atouts.find((a) => a.participantId === participantId && currentRole(me, a.round));
+  const old = atouts.find((a) => a.participantId === participantId && !currentRole(me, a.round));
   const played = (a: Atout) => ({
     kind: a.kind,
     round: a.round,
@@ -854,7 +850,7 @@ export async function playAtout(
   if (!me || (me.out && me.role === "gr")) return "closed";
   if (!ATOUTS[me.role].includes(input.kind)) return "invalid";
   const atouts = await loadAtouts(db, santaId);
-  if (atouts.some((a) => a.participantId === me.id && sameAct(a.round, round))) return "used";
+  if (atouts.some((a) => a.participantId === me.id && currentRole(me, a.round))) return "used";
 
   let secret: Omit<Atout, "participantId" | "round">;
   if (input.kind === "loupe") {

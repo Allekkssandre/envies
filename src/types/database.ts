@@ -830,6 +830,21 @@ export type Database = {
       santa_cancel: { Args: { p_santa: string }; Returns: undefined }
       santa_launch: { Args: { p_santa: string; p_rows: Json }; Returns: undefined }
       short_ref: { Args: never; Returns: string }
+      trace_access: {
+        Args: {
+          p_santa: string
+          p_participant: string
+          p_key: string
+          p_device: string | null
+          p_ip_hash: string | null
+          p_net_hash: string | null
+          p_user_agent: string
+          p_city: string | null
+          p_country: string | null
+          p_action: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       ambiance: "feuillage" | "ciel" | "ambre"

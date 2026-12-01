@@ -229,3 +229,15 @@ Les pages du jeu ont leur propre univers et n'utilisent pas le style de base d'E
   - Gros titre, lettrine, encart de la Magie.
   - Encart « L'enquête » pour l'indice, et un « carnet des désignations » dépliable.
 - **Mouvement.** La neige, les étincelles et les ampoules s'arrêtent avec `prefers-reduced-motion` (règle globale).
+
+## Traceur d'accès (encre rouge)
+
+Chaque passage par un lien personnel (page du tirage, page du jeu, sondage de la page, vote, atout, flamme, note) laisse une trace dans `magic_access`, écrite après la réponse par `src/server/santa/trace.ts` :
+
+- l'appareil : cookie aléatoire `envies_appareil` (400 jours, `HttpOnly`, chemin `/lutins`), posé par `src/proxy.ts` ;
+- l'adresse IP et son réseau (/24, /64), en empreinte HMAC (`EDIT_TOKEN_SECRET`), jamais en clair ;
+- le navigateur (user-agent), la ville et le pays donnés par Vercel.
+
+Une ligne par combinaison, avec un compteur et les dates du premier et du dernier passage. Serveur seulement : RLS sans politique, aucun joueur ni l'organisation ne la voit dans le site.
+
+La vue `magic_access_shared` liste les signaux partagés par plusieurs joueurs d'une même partie : `appareil` (le plus fort), `ip`, `reseau+navigateur`. Une même IP peut être légitime (même foyer) ; un même appareil sur deux liens ne l'est presque jamais. Une navigation privée efface le cookie : restent l'IP et le navigateur.

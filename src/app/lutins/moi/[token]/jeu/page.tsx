@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { MagicGame } from "@/components/magic/MagicGame";
 import "@/components/magic/magic.css";
 import { advanceMagic, buildMagicView } from "@/server/magic/game";
+import { traceAccess } from "@/server/santa/trace";
 import { loadLutinContext } from "@/server/santa/db";
 import { script } from "@/app/fonts";
 
@@ -44,6 +45,7 @@ export default function MagicRoute({ params }: PageProps<"/lutins/moi/[token]/je
 async function Game({ params }: Pick<PageProps<"/lutins/moi/[token]/jeu">, "params">) {
   const { token } = await params;
   const ctx = await loadLutinContext(token).catch(() => null);
+  if (ctx) await traceAccess(ctx.santa.id, ctx.me.id, "jeu");
   if (ctx) await advanceMagic(ctx.santa.id);
   const view = ctx ? await buildMagicView(ctx.santa.id, ctx.santa.title, ctx.me.id) : null;
   if (!view) {

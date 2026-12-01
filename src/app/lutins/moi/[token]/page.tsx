@@ -6,6 +6,7 @@ import { LutinPage } from "@/components/santa/LutinPage";
 import { SantaShell } from "@/components/santa/SantaShell";
 import { getServiceDb } from "@/server/db/client";
 import { advanceMagic, magicTeaser } from "@/server/magic/game";
+import { traceAccess } from "@/server/santa/trace";
 import { loadLutinContext, toLutinView } from "@/server/santa/db";
 
 // Le lien personnel est la seule clé : jamais indexé, jamais transmis en référent.
@@ -53,6 +54,7 @@ async function Lutin({ params }: Pick<PageProps<"/lutins/moi/[token]">, "params"
         .is("opened_at", null);
     });
   }
+  await traceAccess(ctx.santa.id, ctx.me.id, "tirage");
   // Le jeu avance aussi d'ici : l'état affiché sur la page du tirage est à jour.
   await advanceMagic(ctx.santa.id);
   const game = await magicTeaser(ctx.santa.id, ctx.me.id).catch(() => null);

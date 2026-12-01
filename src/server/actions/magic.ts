@@ -17,6 +17,7 @@ import {
 } from "@/server/magic/game";
 import { loadLutinContext } from "@/server/santa/db";
 import { hasOrganizerAccess } from "@/server/santa/session";
+import { traceAccess, type TraceAction } from "@/server/santa/trace";
 import { fail, GENERIC_ERROR, ok, type Result } from "./result";
 
 // La Magie de Noël (docs/14-magie-de-noel.md). Un joueur agit avec son lien personnel ;
@@ -28,14 +29,16 @@ function logError(where: string, error: unknown) {
   console.error(where, error instanceof Error ? error.message : error);
 }
 
-async function player(token: string) {
+async function player(token: string, action: TraceAction) {
   const ctx = await loadLutinContext(token).catch(() => null);
-  return ctx ? { santaId: ctx.santa.id, title: ctx.santa.title, id: ctx.me.id } : null;
+  if (!ctx) return null;
+  await traceAccess(ctx.santa.id, ctx.me.id, action);
+  return { santaId: ctx.santa.id, title: ctx.santa.title, id: ctx.me.id };
 }
 
 /** État du jeu pour ce joueur, après avoir résolu ce qui est échu. */
 export async function getMagicView(token: string): Promise<Result<MagicView>> {
-  const me = await player(token);
+  const me = await player(token, "vue");
   if (!me) return fail("NOT_FOUND", LINK_EXPIRED);
   try {
     await advanceMagic(me.santaId);
@@ -50,7 +53,7 @@ export async function getMagicView(token: string): Promise<Result<MagicView>> {
 /** Désignation de la semaine : modifiable jusqu'à la fin de la semaine, `null` la retire. */
 export async function voteMagic(token: string, targetId: string | null): Promise<Result<null>> {
   if (targetId !== null && !z.uuid().safeParse(targetId).success) return fail("VALIDATION", GENERIC_ERROR);
-  const me = await player(token);
+  const me = await player(token, "vote");
   if (!me) return fail("NOT_FOUND", LINK_EXPIRED);
   try {
     await advanceMagic(me.santaId);
@@ -150,7 +153,7 @@ export async function playAtoutMagic(
   input: z.input<typeof atoutInput>,
 ): Promise<Result<null>> {
   const parsed = atoutInput.safeParse(input);
-  const me = await player(token);
+  const me = await player(token, "atout");
   if (!me || !parsed.success) return fail("VALIDATION", GENERIC_ERROR);
   try {
     await advanceMagic(me.santaId);
@@ -177,7 +180,7 @@ const flameInput = z.discriminatedUnion("kind", [
 /** La flamme : allumer sa bougie, la souffler (Krampus), ou la confier à quelqu'un. */
 export async function flameMagic(token: string, input: z.input<typeof flameInput>): Promise<Result<null>> {
   const parsed = flameInput.safeParse(input);
-  const me = await player(token);
+  const me = await player(token, "flamme");
   if (!me || !parsed.success) return fail("VALIDATION", GENERIC_ERROR);
   try {
     await advanceMagic(me.santaId);
@@ -197,7 +200,7 @@ const noteInput = z.object({ targetId: z.uuid(), mark: z.enum(["suspect", "innoc
 
 export async function noteMagic(token: string, input: z.input<typeof noteInput>): Promise<Result<null>> {
   const parsed = noteInput.safeParse(input);
-  const me = await player(token);
+  const me = await player(token, "note");
   if (!me || !parsed.success) return fail("VALIDATION", GENERIC_ERROR);
   try {
     const done = await setNote(me.santaId, me.id, parsed.data.targetId, parsed.data.mark);

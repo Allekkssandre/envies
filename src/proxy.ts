@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { DEVICE_COOKIE, DEVICE_MAX_AGE, DEVICE_PATTERN } from "@/lib/santa/device";
 import type { Database } from "@/types/database";
 
 // Vérifie /l/<slug>[/a/<ref>] avant le rendu : la page est diffusée en streaming,
@@ -23,7 +24,27 @@ function notFound(request: NextRequest) {
   return NextResponse.rewrite(new URL("/_introuvable", request.url));
 }
 
+/**
+ * Lien personnel du Secret Santa : pose un cookie d'appareil s'il manque, aussi sur la requête
+ * en cours, pour que le traceur d'accès le lise dès la première visite.
+ */
+function withDevice(request: NextRequest) {
+  if (DEVICE_PATTERN.test(request.cookies.get(DEVICE_COOKIE)?.value ?? "")) return NextResponse.next();
+  const id = crypto.randomUUID();
+  request.cookies.set(DEVICE_COOKIE, id);
+  const response = NextResponse.next({ request });
+  response.cookies.set(DEVICE_COOKIE, id, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/lutins",
+    maxAge: DEVICE_MAX_AGE,
+  });
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/lutins/moi/")) return withDevice(request);
   const match = SLUG.exec(request.nextUrl.pathname);
   if (!match) return NextResponse.next();
   const slug = match[1] ?? "";
@@ -63,5 +84,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: "/l/:path*",
+  matcher: ["/l/:path*", "/lutins/moi/:path*"],
 };

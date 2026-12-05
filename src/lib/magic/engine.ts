@@ -143,8 +143,8 @@ export function resolveRound(input: {
   dark?: boolean;
   /**
    * Manche de sanction, décidée par l'organisation : les désignations des Krampus restent
-   * publiées mais ne comptent pas pour démasquer, et la Magie ne peut que monter (ni sabotage,
-   * ni perte pour une erreur ; un Krampus démasqué la fait toujours remonter).
+   * publiées mais ne comptent pas pour démasquer, et les Krampus cachés n'éteignent pas de Magie
+   * (pas de sabotage). Le démasquage garde ses effets : +2 pour un Krampus, −1 pour une erreur.
    */
   sanction?: boolean;
 }): RoundResult & { counts: Record<string, number>; top: number; leaders: string[] } {
@@ -157,8 +157,7 @@ export function resolveRound(input: {
     : input.votes;
   const { counts, top, leaders, unmasked } = tally(input.players, counted);
   const role = unmasked ? input.players.find((p) => p.id === unmasked)!.role : null;
-  const base = input.dark ? 0 : role === "gr" ? CATCH_GAIN : role === "pn" ? -WRONG_LOSS : 0;
-  const raw = input.sanction ? Math.max(0, base) : base;
+  const raw = input.dark ? 0 : role === "gr" ? CATCH_GAIN : role === "pn" ? -WRONG_LOSS : 0;
   const capped = Math.min(input.startMagic, Math.max(0, input.magic + raw));
   const hidden = input.players.filter((p) => p.role === "gr" && !p.out && p.id !== unmasked).length;
   const sabotage = input.dark || input.sanction ? 0 : hidden * SABOTAGE;

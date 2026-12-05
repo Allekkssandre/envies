@@ -46,15 +46,16 @@ describe("manche de sanction", () => {
     expect(r.after).toBe(6);
   });
 
-  it("ne fait rien perdre pour une erreur sur la personne", () => {
+  it("garde la perte d'une erreur sur la personne, sans sabotage", () => {
     const votes = [v("p2", "p1"), v("p3", "p1")];
     const normal = round(votes, false);
     expect(normal.unmaskedRole).toBe("pn");
     expect(normal.after).toBe(6 - 1 - 2);
     const r = round(votes, true);
     expect(r.unmasked).toBe("p1");
-    expect(r.accusation).toBe(0);
-    expect(r.after).toBe(6);
+    expect(r.accusation).toBe(-1);
+    expect(r.sabotage).toBe(0);
+    expect(r.after).toBe(6 - 1);
   });
 
   it("garde le gain d'un Krampus démasqué, sans dépasser la Magie de départ", () => {
@@ -136,11 +137,15 @@ describe("gazette d'une manche de sanction", () => {
     expect(story.paragraphs.join(" ")).toContain("Haut Conseil des Pères Noël");
   });
 
-  it("ne dit pas qu'une erreur coûte de la Magie", () => {
-    const story = gazetteStory({ ...base, unmasked: { name: "Lou", role: "pn" }, missed: null });
-    const text = story.paragraphs.join(" ");
-    expect(text).toContain("ne coûte pas de Magie");
-    expect(text).not.toContain("(−");
+  it("annonce le coût d'une erreur sur la personne", () => {
+    const story = gazetteStory({
+      ...base,
+      unmasked: { name: "Lou", role: "pn" },
+      accusation: -1,
+      after: 1,
+      missed: null,
+    });
+    expect(story.paragraphs.join(" ")).toContain("Cette erreur coûte de la Magie (−1)");
   });
 
   it("garde le titre de fin de partie si la partie s'arrête", () => {

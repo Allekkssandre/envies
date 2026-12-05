@@ -114,9 +114,7 @@ export function gazetteStory(g: Gazette): Story {
     paragraphs.push(
       g.dark
         ? `Le masque de ${g.unmasked.name} est tombé, mais c'était un Père Noël.`
-        : g.sanction
-          ? `Le masque de ${g.unmasked.name} est tombé, mais c'était un Père Noël. Gel oblige, cette erreur ne coûte pas de Magie cette semaine.`
-          : `Le masque de ${g.unmasked.name} est tombé, mais c'était un Père Noël. Cette erreur coûte de la Magie (−${-g.accusation || WRONG_LOSS}).`,
+        : `Le masque de ${g.unmasked.name} est tombé, mais c'était un Père Noël. Cette erreur coûte de la Magie (−${-g.accusation || WRONG_LOSS}).`,
     );
   } else if (g.missed === "tie") {
     headline = "Les avis sont partagés";

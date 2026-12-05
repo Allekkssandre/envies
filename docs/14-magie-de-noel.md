@@ -130,9 +130,9 @@ L'organisation peut décider qu'une semaine est une manche de sanction (colonne
 
 - les désignations des Krampus restent publiées dans le carnet de la gazette, comme les autres,
   mais ne comptent pas pour démasquer (`resolveRound` avec `sanction`). Le seuil ne change pas ;
-- la Magie ne peut que monter : pas de sabotage des Krampus cachés, pas de perte pour une erreur
-  sur la personne. Un Krampus démasqué la fait toujours remonter, dans la limite de la Magie de
-  départ ;
+- les Krampus cachés n'éteignent pas de Magie (pas de sabotage). Le démasquage garde ses effets :
+  un Krampus démasqué fait remonter la Magie (dans la limite de départ), une erreur sur la personne
+  coûte toujours 1 point ;
 - un Krampus ne gagne pas de point de manigance cette semaine-là (`playerPoints` avec
   `sanctioned`) : sa désignation n'a pas compté ;
 - la gazette ouvre sur la décision du Haut Conseil des Pères Noël (`SANCTION_HEADLINE`,

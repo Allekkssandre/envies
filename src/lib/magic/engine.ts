@@ -141,13 +141,27 @@ export function resolveRound(input: {
    * s'arrête à la dernière semaine.
    */
   dark?: boolean;
-}): RoundResult & { counts: Record<string, number> } {
-  const { counts, unmasked } = tally(input.players, input.votes);
+  /**
+   * Manche de sanction, décidée par l'organisation : les désignations des Krampus restent
+   * publiées mais ne comptent pas pour démasquer, et la Magie ne peut que monter (ni sabotage,
+   * ni perte pour une erreur ; un Krampus démasqué la fait toujours remonter).
+   */
+  sanction?: boolean;
+}): RoundResult & { counts: Record<string, number>; top: number; leaders: string[] } {
+  const byId = new Map(input.players.map((p) => [p.id, p]));
+  const counted = input.sanction
+    ? input.votes.filter((v) => {
+        const voter = byId.get(v.voter);
+        return !voter || roleAt(voter, input.round) !== "gr";
+      })
+    : input.votes;
+  const { counts, top, leaders, unmasked } = tally(input.players, counted);
   const role = unmasked ? input.players.find((p) => p.id === unmasked)!.role : null;
-  const raw = input.dark ? 0 : role === "gr" ? CATCH_GAIN : role === "pn" ? -WRONG_LOSS : 0;
+  const base = input.dark ? 0 : role === "gr" ? CATCH_GAIN : role === "pn" ? -WRONG_LOSS : 0;
+  const raw = input.sanction ? Math.max(0, base) : base;
   const capped = Math.min(input.startMagic, Math.max(0, input.magic + raw));
   const hidden = input.players.filter((p) => p.role === "gr" && !p.out && p.id !== unmasked).length;
-  const sabotage = input.dark ? 0 : hidden * SABOTAGE;
+  const sabotage = input.dark || input.sanction ? 0 : hidden * SABOTAGE;
   const after = Math.max(0, capped - sabotage);
   const end = input.dark
     ? input.round >= ROUNDS || hidden === 0
@@ -162,6 +176,8 @@ export function resolveRound(input: {
           : null;
   return {
     counts,
+    top,
+    leaders,
     unmasked,
     unmaskedRole: role,
     accusation: capped - input.magic,
@@ -520,6 +536,8 @@ export type PointLine = { kind: PointKind; round: number; points: number; target
 export function playerPoints(
   players: readonly ({ id: string } & Timeline)[],
   rounds: readonly { round: number; votes: readonly Vote[] }[],
+  /** Manches de sanction : les désignations des Krampus n'y comptent pas, donc pas de manigance. */
+  sanctioned: readonly number[] = [],
 ): Map<string, PointLine[]> {
   const out = new Map<string, PointLine[]>(players.map((p) => [p.id, []]));
   const byId = new Map(players.map((p) => [p.id, p]));
@@ -542,7 +560,7 @@ export function playerPoints(
         if (targetRole === "gr") add(voter.id, "flair", round, target.id);
         if (unmasked?.id === target.id)
           add(voter.id, targetRole === "gr" ? "catch" : "wrong", round, target.id);
-      } else if (unmasked?.id === target.id && targetRole === "pn") {
+      } else if (unmasked?.id === target.id && targetRole === "pn" && !sanctioned.includes(round)) {
         add(voter.id, "scheme", round, target.id);
       }
     }

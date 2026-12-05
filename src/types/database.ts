@@ -618,6 +618,7 @@ export type Database = {
           reveal_mailed_at: string | null
           round: number
           round_days: number
+          sanction_round: number | null
           santa_id: string
           start_magic: number
           starts_at: string
@@ -632,6 +633,7 @@ export type Database = {
           reveal_mailed_at?: string | null
           round?: number
           round_days?: number
+          sanction_round?: number | null
           santa_id: string
           start_magic: number
           starts_at: string
@@ -646,6 +648,7 @@ export type Database = {
           reveal_mailed_at?: string | null
           round?: number
           round_days?: number
+          sanction_round?: number | null
           santa_id?: string
           start_magic?: number
           starts_at?: string

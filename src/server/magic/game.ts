@@ -25,7 +25,6 @@ import {
   pointTotal,
   resolveRound,
   startMagic,
-  tally,
   threshold,
   validVotes,
   ROUNDS,
@@ -176,6 +175,10 @@ async function loadGame(db: Db, santaId: string): Promise<Game | null> {
   const { data } = await db.from("magic_games").select("*").eq("santa_id", santaId).maybeSingle();
   return data;
 }
+
+/** Manches de sanction de la partie (au plus une), pour le calcul des points. */
+const sanctionedRounds = (game: Pick<Game, "sanction_round">): number[] =>
+  game.sanction_round ? [game.sanction_round] : [];
 
 /** Désignations des semaines déjà résolues, semaine par semaine. */
 async function resolvedRounds(db: Db, game: Game): Promise<{ round: number; votes: Vote[] }[]> {
@@ -415,6 +418,9 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
   const votes = validVotes(roster, rows ?? []);
   // La Magie s'est éteinte après la Nuit, des bougies brûlant encore : la partie continue.
   const dark = game.magic <= 0 && round > NIGHT_ROUND;
+  // Manche de sanction (organisation) : les désignations des Krampus restent publiées dans la
+  // gazette (`votes`) mais ne comptent pas, et la Magie ne baisse pas (docs § Manche de sanction).
+  const sanction = game.sanction_round === round;
   const res = resolveRound({
     round,
     magic: game.magic,
@@ -422,8 +428,9 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
     players: roster,
     votes,
     dark,
+    sanction,
   });
-  const { top, leaders } = tally(roster, votes);
+  const { top, leaders } = res;
   const names = displayNames(roster);
   const atouts = await loadAtouts(db, game.santa_id);
   // Fausse piste : le premier Krampus qui l'a préparée cette semaine remplace l'indice.
@@ -496,6 +503,7 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
     votes: votes.map((v) => ({ voter: names.get(v.voter)!, target: names.get(v.target)! })),
     clue: end ? null : (fake ?? makeClue(round + 1, next, randomInt)),
     certs: Boolean(certs?.size),
+    ...(sanction ? { sanction: true } : {}),
     ...(night
       ? {
           night: {
@@ -677,7 +685,7 @@ export async function buildMagicView(
   // Un Père Noël ne voit pas encore le flair porté sur un joueur au rôle caché : il le trahirait.
   const revealed = game.status === "revealed";
   const outIds = new Set(roster.filter((r) => r.out).map((r) => r.id));
-  const myLines = (playerPoints(roster, history).get(me.id) ?? []).filter(
+  const myLines = (playerPoints(roster, history, sanctionedRounds(game)).get(me.id) ?? []).filter(
     (l) => revealed || me.role === "gr" || l.kind !== "flair" || (l.target && outIds.has(l.target)),
   );
   const flames = await ensureFlames(db, game, roster);
@@ -1052,7 +1060,7 @@ export async function revealMagic(santaId: string): Promise<boolean> {
     const hiddenAt = (round: number) =>
       roster.filter((r) => roleAt(r, round) === "gr" && inGameAt(r, round)).map((r) => r.id);
     const flairs = flair(history.map((h) => ({ votes: h.votes, hiddenKrampus: hiddenAt(h.round) })));
-    const points = playerPoints(roster, history);
+    const points = playerPoints(roster, history, sanctionedRounds(game));
     const rows: RevealRow[] = roster
       .map((r) => {
         const lines = points.get(r.id) ?? [];

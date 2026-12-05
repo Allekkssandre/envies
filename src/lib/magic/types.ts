@@ -30,6 +30,11 @@ export type Gazette = {
   dark?: boolean;
   /** Bougies allumées en tout, flammes soufflées cette semaine (après la Nuit des Krampus). */
   flames?: { lit: number; blown: number };
+  /**
+   * Manche de sanction du Haut Conseil des Pères Noël : les désignations des Krampus sont
+   * publiées mais n'ont pas compté, et la Magie n'a pas pu baisser.
+   */
+  sanction?: boolean;
   winner: Role | null;
   /**
    * `suspended` : la Magie s'est éteinte alors que des bougies brûlaient, la victoire attend la

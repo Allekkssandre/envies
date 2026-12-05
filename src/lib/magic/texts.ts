@@ -67,6 +67,13 @@ export type Story = {
 };
 
 /** La gazette racontée : un gros titre, puis quelques phrases. */
+/** Manche de sanction : la décision du Haut Conseil des Pères Noël, en tête de gazette. */
+export const SANCTION_HEADLINE = "Le Haut Conseil sanctionne les Krampus";
+export const SANCTION_TEXT: string[] = [
+  "Les lutins ont détecté une activité illégale des Krampus : manipulation des votes et usurpation d'identité de Pères Noël. La Magie de Noël en a souffert de façon déloyale. Le Haut Conseil des Pères Noël a donc décidé de sanctionner les Krampus par un gel provisoire, pour cette manche seulement.",
+  "Cette semaine, les désignations des Krampus figurent au carnet mais ne comptent pas pour démasquer, et leur présence ne fait pas baisser la Magie. Tout point gagné reste acquis. Dès la semaine prochaine, la partie reprend normalement.",
+];
+
 export function gazetteStory(g: Gazette): Story {
   if (g.end === "miracle") {
     const lit = g.flames?.lit ?? 0;
@@ -92,7 +99,7 @@ export function gazetteStory(g: Gazette): Story {
   }
   const end = endText(g);
   let headline: string;
-  const paragraphs: string[] = [];
+  const paragraphs: string[] = g.sanction ? [...SANCTION_TEXT] : [];
   if (g.unmasked?.role === "gr") {
     headline = "Un Krampus démasqué";
     paragraphs.push(
@@ -119,7 +126,11 @@ export function gazetteStory(g: Gazette): Story {
     );
   } else {
     headline = "Une semaine bien calme";
-    paragraphs.push("Personne n'a désigné de Krampus présumé cette semaine.");
+    paragraphs.push(
+      g.sanction
+        ? "Personne n'a été démasqué cette semaine."
+        : "Personne n'a désigné de Krampus présumé cette semaine.",
+    );
   }
   if (g.sabotage) {
     paragraphs.push(
@@ -142,7 +153,11 @@ export function gazetteStory(g: Gazette): Story {
     headline = "La Magie de Noël s'est éteinte";
   }
   if (g.flames) paragraphs.push(flameStory(g));
-  return { when: `Semaine ${g.round}`, headline: end ?? headline, paragraphs };
+  return {
+    when: `Semaine ${g.round}`,
+    headline: end ?? (g.sanction ? SANCTION_HEADLINE : headline),
+    paragraphs,
+  };
 }
 
 /** La Nuit des Krampus, racontée dans la gazette de la semaine où elle tombe. */

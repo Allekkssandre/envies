@@ -123,6 +123,25 @@ Après la Nuit des Krampus, une flamme circule (`src/lib/magic/flame.ts`, table 
 - les premières flammes ne peuvent pas être soufflées : avec des joueurs épargnés, le Miracle
   est assuré.
 
+## Manche de sanction
+
+L'organisation peut décider qu'une semaine est une manche de sanction (colonne
+`magic_games.sanction_round`, à régler en base, nulle par défaut). Pour cette semaine seulement :
+
+- les désignations des Krampus restent publiées dans le carnet de la gazette, comme les autres,
+  mais ne comptent pas pour démasquer (`resolveRound` avec `sanction`). Le seuil ne change pas ;
+- les Krampus cachés n'éteignent pas de Magie (pas de sabotage). Le démasquage garde ses effets :
+  un Krampus démasqué fait remonter la Magie (dans la limite de départ), une erreur sur la personne
+  coûte toujours 1 point ;
+- un Krampus ne gagne pas de point de manigance cette semaine-là (`playerPoints` avec
+  `sanctioned`) : sa désignation n'a pas compté ;
+- la gazette ouvre sur la décision du Haut Conseil des Pères Noël (`SANCTION_HEADLINE`,
+  `SANCTION_TEXT`), sauf si la partie se termine.
+
+La partie reprend ses règles normales dès la semaine suivante. Attention : le carnet montre toutes
+les désignations ; si le résultat diffère du décompte visible, les joueurs peuvent en déduire qui
+sont les Krampus.
+
 ## Points personnels et classement
 
 À côté de la Magie, commune à tous, chacun marque des points pour lui. Ils ne changent rien à la Magie ni à la victoire d'un camp. `playerPoints` dans `engine.ts`, semaine par semaine, sur les semaines résolues :

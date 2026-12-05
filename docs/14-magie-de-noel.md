@@ -142,6 +142,17 @@ La partie reprend ses règles normales dès la semaine suivante. Attention : le 
 les désignations ; si le résultat diffère du décompte visible, les joueurs peuvent en déduire qui
 sont les Krampus.
 
+## Rappel avant la clôture
+
+Un rappel « dernière ligne droite » peut partir avant la clôture d'une semaine (`sendReminder`,
+route `/api/cron/rappel`, programmée par Vercel Cron à une seule date). Chaque participant reçoit
+`reminderMail` avec la date de clôture et son lien personnel vers le jeu.
+
+Lien à renouveler : un participant marqué en base (`santa_participants.renew_link`, posé par
+l'organisation) reçoit dans ce rappel un lien neuf, pour le jeu et pour sa page du tirage. L'ancien
+ne vaut plus. Le lien neuf n'est gardé que si le mail est parti ; sinon l'ancien est rétabli et la
+marque reste. `?preview=1` (et `&renew=1`) montre le mail sans rien envoyer.
+
 ## Points personnels et classement
 
 À côté de la Magie, commune à tous, chacun marque des points pour lui. Ils ne changent rien à la Magie ni à la victoire d'un camp. `playerPoints` dans `engine.ts`, semaine par semaine, sur les semaines résolues :

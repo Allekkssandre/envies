@@ -50,7 +50,14 @@ import type {
 } from "@/lib/magic/types";
 import { siteUrl } from "@/lib/siteUrl";
 import { getFreshServiceDb as getServiceDb, type Db } from "@/server/db/client";
-import { decryptSecret, decryptToken, encryptSecret } from "@/server/santa/crypto";
+import {
+  decryptSecret,
+  decryptToken,
+  encryptSecret,
+  encryptToken,
+  hashToken,
+  newToken,
+} from "@/server/santa/crypto";
 import { sendMail } from "@/server/santa/mail";
 import type { Json, Tables } from "@/types/database";
 import {
@@ -62,7 +69,8 @@ import {
   type Flame,
 } from "@/lib/magic/flame";
 import { buildBackstage } from "@/lib/magic/backstage";
-import { flameMail, gazetteMail, openingMail, revealMail } from "./mail";
+import { flameMail, gazetteMail, openingMail, reminderMail, revealMail } from "./mail";
+import { formatMoment } from "@/lib/magic/texts";
 
 // La Magie de Noël côté serveur (docs/14-magie-de-noel.md).
 // L'état avance « à la demande » : chaque lecture résout d'abord ce qui est échu (début de la
@@ -594,6 +602,91 @@ async function mailEveryone(
  * Mails en attente : la dernière gazette non envoyée (les plus anciennes, rattrapées d'un coup,
  * sont marquées sans envoi), puis la révélation. Chaque envoi est réservé en base avant de partir.
  */
+// ---------------------------------------------------------------------------
+// Rappel avant la clôture
+// ---------------------------------------------------------------------------
+
+export type ReminderReport = { sent: number; total: number; renewed: number } | { skipped: string };
+
+/**
+ * Rappel de la semaine en cours, avant sa clôture, à chaque participant, avec son lien
+ * personnel. Les participants marqués `renew_link` reçoivent un lien neuf : l'ancien ne vaut
+ * plus. Le lien neuf n'est gardé que si le mail est parti ; sinon l'ancien est rétabli et la
+ * marque reste, pour un prochain essai.
+ */
+export async function sendReminder(santaId: string, now = Date.now()): Promise<ReminderReport> {
+  const db = getServiceDb();
+  const game = await loadGame(db, santaId);
+  if (!game || game.status !== "playing") return { skipped: "partie non active" };
+  const round = game.round + 1;
+  const deadline = roundEnd(game, round);
+  if (now >= deadline) return { skipped: "semaine close" };
+  const [{ data: santa }, { data: rows, error }] = await Promise.all([
+    db.from("santas").select("title").eq("id", santaId).maybeSingle(),
+    db
+      .from("santa_participants")
+      .select("id, first_name, email, token_hash, token_enc, renew_link")
+      .eq("santa_id", santaId)
+      .not("assignment", "is", null)
+      .order("position"),
+  ]);
+  if (error) throw new Error(error.message);
+  if (!santa) return { skipped: "secret santa introuvable" };
+  const when = formatMoment(new Date(deadline).toISOString());
+  const people = rows ?? [];
+  let sent = 0;
+  let renewed = 0;
+  for (const p of people) {
+    let token = p.token_enc ? decryptToken(santaId, p.id, p.token_enc) : null;
+    let fresh = false;
+    if (p.renew_link) {
+      const next = newToken();
+      const { data: claimed, error: renewError } = await db
+        .from("santa_participants")
+        .update({
+          token_hash: hashToken(next),
+          token_enc: encryptToken(santaId, p.id, next),
+          renew_link: false,
+        })
+        .eq("id", p.id)
+        .eq("santa_id", santaId)
+        .eq("renew_link", true)
+        .select("id");
+      if (renewError) console.error("reminder renew", p.id, renewError.message);
+      else if (claimed?.length) {
+        token = next;
+        fresh = true;
+      }
+    }
+    const base = token ? `${siteUrl()}/lutins/moi/${token}` : null;
+    const result = await sendMail(
+      reminderMail(p.email, p.first_name, {
+        title: santa.title,
+        url: base ? `${base}/jeu` : null,
+        round,
+        deadline: when,
+        ...(fresh && base ? { renewed: { tirageUrl: base } } : {}),
+      }),
+    );
+    if (result.ok) {
+      sent++;
+      if (fresh) renewed++;
+    } else {
+      console.error("reminder mail", p.id, result.error);
+      if (fresh) {
+        // Le lien neuf n'est pas parti : l'ancien redevient valable, la marque reste.
+        const { error: restoreError } = await db
+          .from("santa_participants")
+          .update({ token_hash: p.token_hash, token_enc: p.token_enc, renew_link: true })
+          .eq("id", p.id)
+          .eq("santa_id", santaId);
+        if (restoreError) console.error("reminder restore", p.id, restoreError.message);
+      }
+    }
+  }
+  return { sent, total: people.length, renewed };
+}
+
 export async function sendPendingMails(santaId: string): Promise<void> {
   const db = getServiceDb();
   const now = new Date().toISOString();

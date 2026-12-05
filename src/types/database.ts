@@ -461,6 +461,7 @@ export type Database = {
           mailed_at: string | null
           opened_at: string | null
           position: number
+          renew_link: boolean
           santa_id: string
           shoe_size: string | null
           tastes: string | null
@@ -482,6 +483,7 @@ export type Database = {
           mailed_at?: string | null
           opened_at?: string | null
           position: number
+          renew_link?: boolean
           santa_id: string
           shoe_size?: string | null
           tastes?: string | null
@@ -503,6 +505,7 @@ export type Database = {
           mailed_at?: string | null
           opened_at?: string | null
           position?: number
+          renew_link?: boolean
           santa_id?: string
           shoe_size?: string | null
           tastes?: string | null

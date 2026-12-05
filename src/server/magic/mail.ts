@@ -186,6 +186,49 @@ export function revealMail(
 }
 
 /** Une flamme vient d'être confiée au joueur, par quelqu'un qu'il ne connaît pas. */
+/**
+ * Rappel avant la clôture d'une semaine. `renewed` : le lien personnel vient d'être renouvelé,
+ * l'ancien ne vaut plus ; le mail donne aussi le nouveau lien de la page du tirage.
+ */
+export function reminderMail(
+  to: string,
+  firstName: string,
+  c: {
+    title: string;
+    url: string | null;
+    round: number;
+    /** « dimanche 6 décembre à 21:25 » */
+    deadline: string;
+    renewed?: { tirageUrl: string };
+  },
+): Mail {
+  return layout({
+    to,
+    toName: firstName,
+    subject: "La Magie de Noël : dernière ligne droite pour désigner",
+    kicker: c.title,
+    heading: "Dernière ligne droite",
+    blocks: [
+      {
+        kind: "p",
+        text: `La semaine ${c.round} se termine ${c.deadline}. C'est la dernière ligne droite pour désigner la personne que vous soupçonnez d'être un Krampus.`,
+      },
+      { kind: "p", text: "Vous pouvez désigner, ou changer d'avis, jusqu'à la dernière minute." },
+      ...(c.renewed
+        ? [
+            {
+              kind: "p" as const,
+              text: `Par mesure de sécurité, votre lien personnel a été renouvelé. L'ancien ne fonctionne plus : utilisez le bouton ci-dessous pour le jeu, et ce lien pour votre page du tirage : ${c.renewed.tirageUrl}`,
+            },
+          ]
+        : []),
+      { kind: "small", text: "Les lutins comptent sur vous." },
+    ],
+    url: c.url,
+    cta: "Désigner mon suspect",
+  });
+}
+
 export function flameMail(to: string, firstName: string, c: { title: string; url: string | null }): Mail {
   return layout({
     to,

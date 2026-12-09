@@ -417,7 +417,7 @@ export const FLAME_SNUFFED_TEXT =
 export const TRIAL_TEXT = {
   title: "L'épreuve des flocons",
   intro:
-    "Le blizzard souffle sur le Pôle Nord. Les flocons s'allument un à un : regardez bien, puis touchez-les dans le même ordre. La suite s'allonge à chaque tour, jusqu'à 7 flocons.",
+    "Le blizzard souffle sur le Pôle Nord. Les flocons s'allument un à un : regardez bien, puis touchez-les dans le même ordre. La suite s'allonge à chaque tour, jusqu'à 12 flocons.",
   stakes: "Une seule tentative. En cas d'échec, aucune conséquence : l'avantage est simplement perdu.",
   rewardPn: "Si vous réussissez, les lutins vous donnent deux noms. L'un des deux a soufflé une flamme.",
   rewardGr:

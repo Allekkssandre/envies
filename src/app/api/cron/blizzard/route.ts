@@ -5,7 +5,7 @@ import { blizzardMail } from "@/server/magic/mail";
 
 // Annonce du coup de blizzard à tous les participants du Secret Santa, avec leur lien personnel.
 // Programmé par Vercel Cron, une seule date. Vercel envoie `Authorization: Bearer ${CRON_SECRET}`.
-// `?preview=1` montre le mail sans rien envoyer.
+// `?preview=1` montre le mail sans rien envoyer. `?key=` : envoi immédiat, clé à usage unique.
 
 export const maxDuration = 60;
 
@@ -34,6 +34,13 @@ export async function GET(request: Request) {
     return new Response(mail.html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
     });
+  }
+  // Envoi immédiat par l'organisation : clé à usage unique, dont seule l'empreinte est en base.
+  const key = url.searchParams.get("key");
+  if (key) {
+    const report = await sendBlizzardAnnouncement(SANTA_ID, key);
+    console.log("blizzard (clé)", JSON.stringify(report));
+    return Response.json(report, { headers: { "Cache-Control": "no-store" } });
   }
   if (!authorized(request)) return Response.json({ error: "unauthorized" }, { status: 401 });
 

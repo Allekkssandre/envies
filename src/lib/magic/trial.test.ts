@@ -27,11 +27,11 @@ describe("épreuve des flocons", () => {
   });
 
   it("ne réussit que sur la suite entière, sans erreur", () => {
-    const seq = [0, 1, 2, 3, 0, 1, 2, 3, 3, 2, 1, 0];
+    const seq = [0, 1, 2, 3, 0, 1, 2, 3, 3, 2, 1, 0, 2, 3];
     expect(seq).toHaveLength(TRIAL_LENGTH);
     expect(trialPassed(seq, seq)).toBe(true);
-    expect(trialPassed(seq, seq.slice(0, 11))).toBe(false);
-    expect(trialPassed(seq, [...seq.slice(0, 11), 1])).toBe(false);
+    expect(trialPassed(seq, seq.slice(0, 13))).toBe(false);
+    expect(trialPassed(seq, [...seq.slice(0, 13), 1])).toBe(false);
     expect(trialPassed(seq, [...seq, 0])).toBe(false);
     expect(trialPassed([0, 1], [0, 1])).toBe(false);
   });

@@ -159,7 +159,7 @@ L'organisation peut décider qu'une semaine est un coup de blizzard (`magic_game
 réglé en base). Pendant cette semaine, chaque joueur qui peut désigner tente une fois l'épreuve
 des flocons (`magic_trials`, `src/lib/magic/trial.ts`, panneau `Trial.tsx`) :
 
-- 4 flocons, une suite qui s'allonge d'un flocon à chaque tour, jusqu'à 12. Le serveur tire la
+- 4 flocons, une suite qui s'allonge d'un flocon à chaque tour, jusqu'à 14. Le serveur tire la
   suite et vérifie la saisie (`trialPassed`). Une épreuve commencée puis interrompue est perdue ;
 - échec : aucune conséquence, l'avantage est perdu ;
 - Père Noël qui réussit : deux noms, dont celui qui a soufflé une flamme (refusée et soufflée),

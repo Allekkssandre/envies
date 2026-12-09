@@ -818,10 +818,23 @@ async function trialView(
 export type AnnouncementReport = { sent: number; total: number } | { skipped: string };
 
 /** Annonce du coup de blizzard à chaque participant, avec son lien personnel vers le jeu. */
-export async function sendBlizzardAnnouncement(santaId: string): Promise<AnnouncementReport> {
+export async function sendBlizzardAnnouncement(santaId: string, key?: string): Promise<AnnouncementReport> {
   const db = getServiceDb();
   const game = await loadGame(db, santaId);
   if (!game || !trialOpen(game)) return { skipped: "pas d'épreuve en cours" };
+  if (key !== undefined) {
+    const hash = createHash("sha256").update(key).digest("hex");
+    if (!game.announce_key_hash || game.announce_key_hash !== hash) return { skipped: "clé refusée" };
+  }
+  // Une seule annonce : on la réserve avant d'envoyer, et la clé ne sert qu'une fois.
+  const { data: claimed, error: claimError } = await db
+    .from("magic_games")
+    .update({ announced_at: new Date().toISOString(), announce_key_hash: null })
+    .eq("santa_id", santaId)
+    .is("announced_at", null)
+    .select("santa_id");
+  if (claimError) throw new Error(claimError.message);
+  if (!claimed?.length) return { skipped: "annonce déjà envoyée" };
   const round = game.round + 1;
   const [{ data: santa }, { data: rows, error }] = await Promise.all([
     db.from("santas").select("title").eq("id", santaId).maybeSingle(),

@@ -1489,24 +1489,3 @@ export async function revealMagic(santaId: string): Promise<boolean> {
   }
   return false;
 }
-
-/**
- * TEMPORAIRE, à la demande de l'organisation : prénoms des Krampus encore cachés. Protégé par une
- * clé à usage unique (empreinte SHA-256 dans `magic_games.announce_key_hash`, effacée à l'usage).
- */
-export async function hiddenKrampusNames(santaId: string, key: string): Promise<string[] | null> {
-  const db = getServiceDb();
-  const game = await loadGame(db, santaId);
-  const hash = createHash("sha256").update(key).digest("hex");
-  if (!game?.announce_key_hash || game.announce_key_hash !== hash) return null;
-  const { data: claimed } = await db
-    .from("magic_games")
-    .update({ announce_key_hash: null })
-    .eq("santa_id", santaId)
-    .eq("announce_key_hash", hash)
-    .select("santa_id");
-  if (!claimed?.length) return null;
-  const roster = await loadRoster(db, santaId);
-  const names = displayNames(roster);
-  return roster.filter((p) => p.role === "gr" && !p.out).map((p) => names.get(p.id)!);
-}

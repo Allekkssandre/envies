@@ -638,14 +638,22 @@ const trialScope = (santaId: string, participantId: string) => `${santaId}:${par
 
 /** Récompense chiffrée d'une épreuve réussie. */
 type TrialReward = {
+  /** Père Noël : deux noms, dont celui qui a soufflé une flamme. */
   clue?: BlowClue | null;
-  /** Krampus : `null` tant que le souffle n'est pas joué. */
-  snuff?: { target: string; hit: boolean; at: string } | null;
+  /** Krampus : a réussi ; le souffle du blizzard attend que tous les Krampus cachés réussissent. */
+  krampus?: true;
 };
+
+/** Bougies soufflées d'un coup quand tous les Krampus cachés ont réussi l'épreuve. */
+const BLIZZARD_SNUFFS = 2;
 
 /** Semaine de blizzard en cours, avant sa clôture. */
 const blizzardOpen = (game: Game, now = Date.now()) =>
   game.status === "playing" && game.blizzard_round === game.round + 1 && now < roundEnd(game, game.round + 1);
+
+/** L'épreuve se tente jusqu'à `trial_until` (sinon jusqu'à la clôture de la semaine). */
+const trialOpen = (game: Game, now = Date.now()) =>
+  blizzardOpen(game, now) && (!game.trial_until || now < new Date(game.trial_until).getTime());
 
 async function loadTrial(db: Db, santaId: string, participantId: string) {
   const { data } = await db
@@ -663,13 +671,54 @@ function trialReward(santaId: string, participantId: string, stored: string | nu
   return typeof value === "object" && value !== null ? (value as TrialReward) : {};
 }
 
+/** Krampus cachés de la partie, et combien ont réussi l'épreuve. */
+async function krampusPact(db: Db, santaId: string, roster: readonly Entry[]) {
+  const hidden = roster.filter((p) => p.role === "gr" && !p.out).map((p) => p.id);
+  const { data } = await db
+    .from("magic_trials")
+    .select("participant_id")
+    .eq("santa_id", santaId)
+    .eq("success", true)
+    .in("participant_id", hidden.length ? hidden : ["00000000-0000-0000-0000-000000000000"]);
+  return { hidden, won: (data ?? []).length };
+}
+
+/**
+ * Tous les Krampus cachés ont réussi l'épreuve : le blizzard souffle deux bougies allumées au
+ * hasard, chez des joueurs qui ne sont pas ces Krampus. Une seule fois dans la semaine.
+ */
+async function blizzardSnuff(db: Db, game: Game, roster: readonly Entry[]): Promise<void> {
+  const { hidden, won } = await krampusPact(db, game.santa_id, roster);
+  if (!hidden.length || won < hidden.length) return;
+  const flames = await loadFlames(db, game.santa_id);
+  if (flames.some((f) => f.snuffed)) return;
+  const lit = shuffle(
+    flames.filter((f) => flameState(f) === "lit" && !hidden.includes(f.holder)),
+    randomInt,
+  ).slice(0, BLIZZARD_SNUFFS);
+  for (const f of lit) {
+    const { error } = await db
+      .from("magic_flames")
+      .update({
+        secret: encryptSecret(flameScope(game.santa_id, f.holder), {
+          blown: game.round + 1,
+          snuffed: true,
+        }),
+      })
+      .eq("santa_id", game.santa_id)
+      .eq("participant_id", f.holder)
+      .not("lit_round", "is", null);
+    if (error) throw new Error(error.message);
+  }
+}
+
 export type TrialStart = { sequence: number[] } | "closed" | "used";
 
 /** Commence l'épreuve : une seule fois. Une épreuve déjà commencée et pas finie est perdue. */
 export async function startTrial(santaId: string, participantId: string): Promise<TrialStart> {
   const db = getServiceDb();
   const game = await loadGame(db, santaId);
-  if (!game || !blizzardOpen(game)) return "closed";
+  if (!game || !trialOpen(game)) return "closed";
   const roster = await loadRoster(db, santaId);
   const me = roster.find((r) => r.id === participantId);
   if (!me || !canVote(me)) return "closed";
@@ -700,7 +749,7 @@ export async function finishTrial(
 ): Promise<TrialFinish> {
   const db = getServiceDb();
   const game = await loadGame(db, santaId);
-  if (!game || !blizzardOpen(game)) return "closed";
+  if (!game || !trialOpen(game)) return "closed";
   const roster = await loadRoster(db, santaId);
   const me = roster.find((r) => r.id === participantId);
   if (!me || !canVote(me)) return "closed";
@@ -716,7 +765,7 @@ export async function finishTrial(
     const candidates = roster.filter((p) => !p.out).map((p) => p.id);
     reward.clue = blowClue(blows, candidates, me.id, randomInt);
   }
-  if (success && me.role === "gr") reward.snuff = null;
+  if (success && me.role === "gr") reward.krampus = true;
   const { data: claimed, error } = await db
     .from("magic_trials")
     .update({
@@ -729,57 +778,8 @@ export async function finishTrial(
     .select("participant_id");
   if (error) throw new Error(error.message);
   if (!claimed?.length) return "used";
+  if (success && me.role === "gr") await blizzardSnuff(db, game, roster);
   return success ? "won" : "lost";
-}
-
-export type SnuffResult = "hit" | "miss" | "closed" | "used" | "invalid";
-
-/** Krampus qui a réussi l'épreuve : souffle la bougie d'un joueur, une fois. */
-export async function snuffCandle(
-  santaId: string,
-  participantId: string,
-  targetId: string,
-): Promise<SnuffResult> {
-  const db = getServiceDb();
-  const game = await loadGame(db, santaId);
-  if (!game || !blizzardOpen(game)) return "closed";
-  const roster = await loadRoster(db, santaId);
-  const me = roster.find((r) => r.id === participantId);
-  if (!me || me.role !== "gr" || me.out) return "invalid";
-  const target = roster.find((r) => r.id === targetId);
-  if (!target || target.id === me.id || target.out) return "invalid";
-  const row = await loadTrial(db, santaId, me.id);
-  if (!row?.success || !row.secret) return "invalid";
-  const reward = trialReward(santaId, me.id, row.secret);
-  if (reward.snuff !== null) return "used";
-  const flame = (await loadFlames(db, santaId)).find((f) => f.holder === target.id);
-  const hit = Boolean(flame && !flame.snuffed && flameState(flame) === "lit");
-  // Le souffle se joue une seule fois : on le réserve avant d'éteindre la bougie.
-  const { data: claimed, error } = await db
-    .from("magic_trials")
-    .update({
-      secret: encryptSecret(trialScope(santaId, me.id), {
-        ...reward,
-        snuff: { target: target.id, hit, at: new Date().toISOString() },
-      }),
-    })
-    .eq("participant_id", me.id)
-    .eq("secret", row.secret)
-    .select("participant_id");
-  if (error) throw new Error(error.message);
-  if (!claimed?.length) return "used";
-  if (hit) {
-    const { error: snuffError } = await db
-      .from("magic_flames")
-      .update({
-        secret: encryptSecret(flameScope(santaId, target.id), { blown: game.round + 1, snuffed: true }),
-      })
-      .eq("santa_id", santaId)
-      .eq("participant_id", target.id)
-      .not("lit_round", "is", null);
-    if (snuffError) throw new Error(snuffError.message);
-  }
-  return hit ? "hit" : "miss";
 }
 
 /** L'épreuve, sur la page du joueur ; `null` hors coup de blizzard. */
@@ -793,25 +793,15 @@ async function trialView(
 ): Promise<TrialView | null> {
   if (!game.blizzard_round || game.round + 1 < game.blizzard_round) return null;
   const snuffed = flames.filter((f) => f.snuffed).length;
-  const open = blizzardOpen(game);
+  const base = { snuffed, until: game.trial_until };
   const row = await loadTrial(db, game.santa_id, me.id);
-  if (!row) return { state: open && canVote(me) ? "ready" : "closed", snuffed };
-  if (!row.finished_at) return { state: "started", snuffed };
-  if (!row.success) return { state: "lost", snuffed };
+  if (!row) return { ...base, state: trialOpen(game) && canVote(me) ? "ready" : "closed" };
+  if (!row.finished_at) return { ...base, state: "started" };
+  if (!row.success) return { ...base, state: "lost" };
   const reward = trialReward(game.santa_id, me.id, row.secret);
-  if ("snuff" in reward) {
-    const done = reward.snuff ? { name: names.get(reward.snuff.target) ?? "?", hit: reward.snuff.hit } : null;
-    return {
-      state: "won",
-      snuffed,
-      snuff: {
-        done,
-        open: open && !done && me.role === "gr" && !me.out,
-        targets: roster
-          .filter((p) => p.id !== me.id && !p.out)
-          .map((p) => ({ id: p.id, name: names.get(p.id)! })),
-      },
-    };
+  if (reward.krampus) {
+    const { hidden, won } = await krampusPact(db, game.santa_id, roster);
+    return { ...base, state: "won", pact: hidden.length && won >= hidden.length ? "done" : "waiting" };
   }
   const clue = reward.clue
     ? {
@@ -822,7 +812,7 @@ async function trialView(
         at: reward.clue.at,
       }
     : null;
-  return { state: "won", snuffed, clue };
+  return { ...base, state: "won", clue };
 }
 
 export type AnnouncementReport = { sent: number; total: number } | { skipped: string };
@@ -831,7 +821,7 @@ export type AnnouncementReport = { sent: number; total: number } | { skipped: st
 export async function sendBlizzardAnnouncement(santaId: string): Promise<AnnouncementReport> {
   const db = getServiceDb();
   const game = await loadGame(db, santaId);
-  if (!game || !blizzardOpen(game)) return { skipped: "pas de blizzard en cours" };
+  if (!game || !trialOpen(game)) return { skipped: "pas d'épreuve en cours" };
   const round = game.round + 1;
   const [{ data: santa }, { data: rows, error }] = await Promise.all([
     db.from("santas").select("title").eq("id", santaId).maybeSingle(),
@@ -854,6 +844,7 @@ export async function sendBlizzardAnnouncement(santaId: string): Promise<Announc
         title: santa.title,
         url: token ? `${siteUrl()}/lutins/moi/${token}/jeu` : null,
         deadline,
+        trialUntil: game.trial_until ? formatMoment(game.trial_until) : deadline,
       }),
     );
     if (result.ok) sent++;

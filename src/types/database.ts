@@ -627,6 +627,7 @@ export type Database = {
           start_magic: number
           starts_at: string
           status: "waiting" | "playing" | "over" | "revealed"
+          trial_until: string | null
           version: number
           winner: "pn" | "gr" | null
         }
@@ -643,6 +644,7 @@ export type Database = {
           start_magic: number
           starts_at: string
           status?: "waiting" | "playing" | "over" | "revealed"
+          trial_until?: string | null
           version?: number
           winner?: "pn" | "gr" | null
         }
@@ -659,6 +661,7 @@ export type Database = {
           start_magic?: number
           starts_at?: string
           status?: "waiting" | "playing" | "over" | "revealed"
+          trial_until?: string | null
           version?: number
           winner?: "pn" | "gr" | null
         }

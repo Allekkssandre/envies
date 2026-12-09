@@ -233,7 +233,7 @@ export function reminderMail(
 export function blizzardMail(
   to: string,
   firstName: string,
-  c: { title: string; url: string | null; deadline: string },
+  c: { title: string; url: string | null; deadline: string; trialUntil: string },
 ): Mail {
   return layout({
     to,
@@ -256,12 +256,13 @@ export function blizzardMail(
       },
       {
         kind: "p",
-        text: "Dès ce soir, un mini-jeu de mémoire vous attend sur votre page : l'épreuve des flocons. Les flocons s'allument un à un, en une suite de plus en plus longue : reproduisez-la. Une seule tentative. En cas d'échec, aucune conséquence : l'avantage est simplement perdu.",
+        text: `Dès maintenant, un mini-jeu de mémoire vous attend sur votre page : l'épreuve des flocons. Les flocons s'allument un à un, en une suite de plus en plus longue : reproduisez-la. Une seule tentative. En cas d'échec, aucune conséquence : l'avantage est simplement perdu. Le mini-jeu est ouvert jusqu'au ${c.trialUntil} : passé ce délai, les avantages non obtenus sont perdus.`,
       },
       {
         kind: "p",
-        text: "Si vous réussissez le mini-jeu de mémoire, vous obtenez un avantage qui dépend de votre rôle. Un Père Noël qui réussit le jeu obtient deux noms : l'un des deux est le nom d'un joueur qui a soufflé une flamme durant la manche précédente. Un Krampus qui réussit pourra souffler la bougie d'un joueur. Le nombre de bougies soufflées sera annoncé à tous, sans dire par qui.",
+        text: "Si vous réussissez le mini-jeu de mémoire, vous obtenez un avantage qui dépend de votre rôle. Un Père Noël qui réussit le jeu obtient deux noms : l'un des deux est le nom d'un joueur qui a soufflé une flamme durant la manche précédente. Si les deux Krampus réussissent le jeu avant cette échéance, le blizzard soufflera deux bougies au hasard ; sinon, rien ne se passe. Le nombre de bougies soufflées sera annoncé à tous, sans dire par qui.",
       },
+      { kind: "clue", label: "Fin du mini-jeu", text: c.trialUntil },
       { kind: "clue", label: "Fin des désignations", text: c.deadline },
       { kind: "small", text: "Les lutins vous souhaitent bon courage dans la tempête." },
     ],

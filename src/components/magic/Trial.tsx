@@ -4,9 +4,9 @@ import { Snowflake } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { TRIAL_LENGTH, TRIAL_PADS } from "@/lib/magic/trial";
-import { TRIAL_TEXT, snuffDoneText, snuffedCountText, trialClueText } from "@/lib/magic/texts";
+import { TRIAL_TEXT, snuffedCountText, trialClueText, trialUntilText } from "@/lib/magic/texts";
 import type { MagicView } from "@/lib/magic/types";
-import { finishTrialMagic, snuffMagic, startTrialMagic } from "@/server/actions/magic";
+import { finishTrialMagic, startTrialMagic } from "@/server/actions/magic";
 import { Panel, soft } from "./Extras";
 
 // Coup de blizzard : l'épreuve des flocons. Les flocons s'allument un à un, la suite s'allonge
@@ -42,7 +42,6 @@ export function TrialPanel({
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [pressed, setPressed] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
-  const [target, setTarget] = useState<string | null>(null);
   const sequence = useRef<number[]>([]);
   const timers = useRef<number[]>([]);
 
@@ -105,18 +104,6 @@ export function TrialPanel({
     if (phase.level === TRIAL_LENGTH) return finish(input);
     show(phase.level + 1);
   };
-
-  const snuff = (id: string) =>
-    startTransition(async () => {
-      try {
-        const result = await snuffMagic(token, id);
-        if (!result.ok) toast(result.error.message, { duration: 5000 });
-      } catch {
-        toast(NETWORK, { duration: 5000 });
-      }
-      setTarget(null);
-      await refresh();
-    });
 
   const playing = phase.kind !== "idle";
   const status =
@@ -183,46 +170,8 @@ export function TrialPanel({
     body = <p className={box}>{TRIAL_TEXT.interrupted}</p>;
   } else if (trial.state === "lost") {
     body = <p className={box}>{TRIAL_TEXT.lost}</p>;
-  } else if (trial.state === "won" && trial.snuff) {
-    const s = trial.snuff;
-    const chosen = s.targets.find((t) => t.id === target) ?? null;
-    body = s.done ? (
-      <p className={box}>{snuffDoneText(s.done.name, s.done.hit)}</p>
-    ) : !s.open ? (
-      <p className={box}>{TRIAL_TEXT.closed}</p>
-    ) : (
-      <>
-        <p className={box}>{TRIAL_TEXT.snuffPick}</p>
-        <ul
-          aria-label="Chez qui souffler une bougie"
-          className="m-0 grid list-none grid-cols-1 gap-2 p-0 min-[420px]:grid-cols-2 xl:grid-cols-3"
-        >
-          {s.targets.map((t) => (
-            <li key={t.id}>
-              <button
-                type="button"
-                className="mg-suspect w-full"
-                aria-pressed={target === t.id}
-                disabled={pending}
-                onClick={() => setTarget(t.id)}
-              >
-                <span className="min-w-0 flex-1 truncate">{t.name}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {chosen ? (
-          <div className="flex flex-wrap gap-2.5">
-            <button type="button" className="mg-btn" disabled={pending} onClick={() => snuff(chosen.id)}>
-              Souffler chez {chosen.name}
-            </button>
-            <button type="button" className="mg-btn-ghost" onClick={() => setTarget(null)}>
-              Annuler
-            </button>
-          </div>
-        ) : null}
-      </>
-    );
+  } else if (trial.state === "won" && trial.pact) {
+    body = <p className={box}>{trial.pact === "done" ? TRIAL_TEXT.pactDone : TRIAL_TEXT.pactWaiting}</p>;
   } else if (trial.state === "won") {
     body = (
       <p className={box}>
@@ -238,6 +187,9 @@ export function TrialPanel({
   return (
     <Panel title={TRIAL_TEXT.title} icon={<Snowflake aria-hidden="true" size={26} strokeWidth={1.7} />}>
       {body}
+      {trial.until && trial.state === "ready" && !playing ? (
+        <p className={soft}>{trialUntilText(trial.until)}</p>
+      ) : null}
       <p className={soft}>{snuffedCountText(trial.snuffed)}</p>
     </Panel>
   );

@@ -3,6 +3,6 @@
   "regions": ["cdg1"],
   "crons": [
     { "path": "/api/cron/daily", "schedule": "17 4 * * *" },
-    { "path": "/api/cron/blizzard", "schedule": "0 22 9 12 *" }
+    { "path": "/api/cron/blizzard", "schedule": "0 23 9 12 *" }
   ]
 }

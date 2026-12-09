@@ -165,9 +165,11 @@ des flocons (`magic_trials`, `src/lib/magic/trial.ts`, panneau `Trial.tsx`) :
 - Père Noël qui réussit : deux noms, dont celui qui a soufflé une flamme (refusée et soufflée),
   avec l'heure où cette flamme lui avait été confiée (`blowClue`). L'autre nom est tiré parmi les
   joueurs en jeu ;
-- Krampus qui réussit : il choisit un joueur ; si ce joueur a une bougie allumée, elle est soufflée
-  (`snuffCandle`, flamme marquée `snuffed`). Sinon, le souffle est perdu. Tout le monde voit le
-  nombre de bougies soufflées par le blizzard, jamais par qui ;
+- Krampus qui réussit : rien seul. Quand tous les Krampus cachés ont réussi, le blizzard souffle
+  deux bougies allumées au hasard (`blizzardSnuff`, flammes marquées `snuffed`), chez des joueurs qui
+  ne sont pas ces Krampus. Tout le monde voit le nombre de bougies soufflées, jamais par qui ;
+- l'épreuve se tente jusqu'à `magic_games.trial_until` (sinon jusqu'à la clôture) ; ensuite, les
+  avantages non obtenus sont perdus ;
 - annonce par mail à tous (`blizzardMail`, route `/api/cron/blizzard`, une seule date).
 
 Clôture d'une semaine de blizzard (`resolveBlizzard`) :

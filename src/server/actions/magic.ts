@@ -15,7 +15,6 @@ import {
   revealMagic,
   setNote,
   finishTrial,
-  snuffCandle,
   startTrial,
 } from "@/server/magic/game";
 import { TRIAL_LENGTH, TRIAL_PADS } from "@/lib/magic/trial";
@@ -245,22 +244,6 @@ export async function finishTrialMagic(token: string, input: number[]): Promise<
     return ok({ won: result === "won" });
   } catch (error) {
     logError("finishTrialMagic", error);
-    return fail("INTERNAL", GENERIC_ERROR);
-  }
-}
-
-/** Krampus qui a réussi l'épreuve : souffle la bougie d'un joueur. */
-export async function snuffMagic(token: string, targetId: string): Promise<Result<null>> {
-  const me = await player(token, "epreuve");
-  if (!me || !z.uuid().safeParse(targetId).success) return fail("VALIDATION", GENERIC_ERROR);
-  try {
-    const result = await snuffCandle(me.santaId, me.id, targetId);
-    if (result === "closed") return fail("CONFLICT", TRIAL_CLOSED);
-    if (result === "used") return fail("CONFLICT", "Vous avez déjà soufflé.");
-    if (result === "invalid") return fail("VALIDATION", "Ce choix n'est plus possible. Rechargez la page.");
-    return ok(null);
-  } catch (error) {
-    logError("snuffMagic", error);
     return fail("INTERNAL", GENERIC_ERROR);
   }
 }

@@ -68,12 +68,10 @@ export type TrialView = {
   state: "ready" | "started" | "won" | "lost" | "closed";
   /** Père Noël qui a réussi : deux noms, dont celui qui a soufflé une flamme confiée à `at`. */
   clue?: { names: [string, string]; at: string } | null;
-  /** Krampus qui a réussi : le souffle d'une bougie, à jouer ou déjà joué. */
-  snuff?: {
-    done: { name: string; hit: boolean } | null;
-    open: boolean;
-    targets: { id: string; name: string }[];
-  };
+  /** Krampus qui a réussi : tous les Krampus cachés ont-ils réussi (deux bougies soufflées) ? */
+  pact?: "waiting" | "done";
+  /** Fin de l'épreuve (ISO) ; nulle : jusqu'à la clôture de la semaine. */
+  until: string | null;
   /** Bougies soufflées par le blizzard, pour tous. */
   snuffed: number;
 };

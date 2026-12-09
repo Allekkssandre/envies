@@ -29,6 +29,7 @@ export async function GET(request: Request) {
       title: "Secret Santa",
       url: `${siteUrl()}/lutins/moi/apercu/jeu`,
       deadline: "vendredi 11 décembre à 21:25",
+      trialUntil: "jeudi 10 décembre à 21:00",
     });
     return new Response(mail.html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },

@@ -9,7 +9,7 @@ import { getServiceDb } from "@/server/db/client";
 // connexion utilisés avec les liens de plusieurs joueurs. Voir la vue `magic_access_shared`.
 // L'adresse IP est réduite à une empreinte HMAC : comparable entre joueurs, jamais lisible.
 
-export type TraceAction = "tirage" | "jeu" | "vue" | "vote" | "atout" | "flamme" | "note";
+export type TraceAction = "tirage" | "jeu" | "vue" | "vote" | "atout" | "flamme" | "note" | "epreuve";
 
 function secret(): string | null {
   const value = process.env.EDIT_TOKEN_SECRET;

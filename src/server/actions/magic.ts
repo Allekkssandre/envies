@@ -14,7 +14,11 @@ import {
   playAtout,
   revealMagic,
   setNote,
+  finishTrial,
+  snuffCandle,
+  startTrial,
 } from "@/server/magic/game";
+import { TRIAL_LENGTH, TRIAL_PADS } from "@/lib/magic/trial";
 import { loadLutinContext } from "@/server/santa/db";
 import { hasOrganizerAccess } from "@/server/santa/session";
 import { traceAccess, type TraceAction } from "@/server/santa/trace";
@@ -192,6 +196,71 @@ export async function flameMagic(token: string, input: z.input<typeof flameInput
     return ok(null);
   } catch (error) {
     logError("flameMagic", error);
+    return fail("INTERNAL", GENERIC_ERROR);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Coup de blizzard : l'épreuve des flocons
+// ---------------------------------------------------------------------------
+
+const TRIAL_CLOSED = "L'épreuve est close.";
+const TRIAL_USED = "Vous avez déjà tenté l'épreuve : l'avantage est perdu.";
+
+/** Commence l'épreuve et renvoie la suite à reproduire. Une seule fois. */
+export async function startTrialMagic(token: string): Promise<Result<{ sequence: number[] }>> {
+  const me = await player(token, "epreuve");
+  if (!me) return fail("NOT_FOUND", LINK_EXPIRED);
+  try {
+    await advanceMagic(me.santaId);
+    const result = await startTrial(me.santaId, me.id);
+    if (result === "closed") return fail("CONFLICT", TRIAL_CLOSED);
+    if (result === "used") return fail("CONFLICT", TRIAL_USED);
+    return ok(result);
+  } catch (error) {
+    logError("startTrialMagic", error);
+    return fail("INTERNAL", GENERIC_ERROR);
+  }
+}
+
+const trialInput = z
+  .array(
+    z
+      .number()
+      .int()
+      .min(0)
+      .max(TRIAL_PADS - 1),
+  )
+  .max(TRIAL_LENGTH);
+
+/** Fin de l'épreuve : la suite saisie, comparée par le serveur. */
+export async function finishTrialMagic(token: string, input: number[]): Promise<Result<{ won: boolean }>> {
+  const parsed = trialInput.safeParse(input);
+  const me = await player(token, "epreuve");
+  if (!me || !parsed.success) return fail("VALIDATION", GENERIC_ERROR);
+  try {
+    const result = await finishTrial(me.santaId, me.id, parsed.data);
+    if (result === "closed") return fail("CONFLICT", TRIAL_CLOSED);
+    if (result === "used") return fail("CONFLICT", TRIAL_USED);
+    return ok({ won: result === "won" });
+  } catch (error) {
+    logError("finishTrialMagic", error);
+    return fail("INTERNAL", GENERIC_ERROR);
+  }
+}
+
+/** Krampus qui a réussi l'épreuve : souffle la bougie d'un joueur. */
+export async function snuffMagic(token: string, targetId: string): Promise<Result<null>> {
+  const me = await player(token, "epreuve");
+  if (!me || !z.uuid().safeParse(targetId).success) return fail("VALIDATION", GENERIC_ERROR);
+  try {
+    const result = await snuffCandle(me.santaId, me.id, targetId);
+    if (result === "closed") return fail("CONFLICT", TRIAL_CLOSED);
+    if (result === "used") return fail("CONFLICT", "Vous avez déjà soufflé.");
+    if (result === "invalid") return fail("VALIDATION", "Ce choix n'est plus possible. Rechargez la page.");
+    return ok(null);
+  } catch (error) {
+    logError("snuffMagic", error);
     return fail("INTERNAL", GENERIC_ERROR);
   }
 }

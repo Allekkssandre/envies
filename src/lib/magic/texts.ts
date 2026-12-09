@@ -370,3 +370,39 @@ export const FLAME_TEXT = {
 } as const;
 
 export const flamePassedText = (name: string) => `Votre bougie brûle. Vous avez confié la flamme à ${name}.`;
+
+export const FLAME_SNUFFED_TEXT =
+  "Le blizzard a soufflé votre bougie : un Krampus l'a éteinte cette semaine. La flamme ne passe plus.";
+
+/** Coup de blizzard : l'épreuve des flocons, sur la page du joueur. */
+export const TRIAL_TEXT = {
+  title: "L'épreuve des flocons",
+  intro:
+    "Le blizzard souffle sur le Pôle Nord. Les flocons s'allument un à un : regardez bien, puis touchez-les dans le même ordre. La suite s'allonge à chaque tour, jusqu'à 7 flocons.",
+  stakes: "Une seule tentative. En cas d'échec, aucune conséquence : l'avantage est simplement perdu.",
+  rewardPn: "Si vous réussissez, les lutins vous donnent deux noms. L'un des deux a soufflé une flamme.",
+  rewardGr:
+    "Si vous réussissez, vous pourrez souffler la bougie d'un joueur. Tout le monde saura qu'une bougie a été soufflée, sans savoir par qui.",
+  warn: "Ne quittez pas la page pendant l'épreuve : une épreuve interrompue est perdue.",
+  watch: "Regardez la suite…",
+  play: "À vous.",
+  lost: "Épreuve manquée. Aucune conséquence, mais l'avantage est perdu.",
+  interrupted: "Épreuve interrompue : l'avantage est perdu.",
+  noClue: "Épreuve réussie. Mais les lutins n'ont aucune flamme soufflée à vous révéler.",
+  snuffPick:
+    "Épreuve réussie. Choisissez chez qui souffler une bougie. Si cette personne n'a pas de bougie allumée, votre souffle se perd dans le blizzard.",
+  closed: "L'épreuve est close.",
+} as const;
+
+export const trialClueText = (a: string, b: string, at: string) =>
+  `Épreuve réussie. Les lutins sont formels : soit ${a}, soit ${b} a soufflé une flamme, celle qui lui avait été confiée le ${formatMoment(at)}.`;
+
+export const snuffDoneText = (name: string, hit: boolean) =>
+  hit
+    ? `Vous avez soufflé la bougie de ${name}.`
+    : `Il n'y avait pas de bougie allumée chez ${name}. Votre souffle s'est perdu dans le blizzard.`;
+
+export function snuffedCountText(n: number): string {
+  if (n === 0) return "Aucune bougie n'a encore été soufflée par le blizzard.";
+  return n === 1 ? "Le blizzard a déjà soufflé une bougie." : `Le blizzard a déjà soufflé ${n} bougies.`;
+}

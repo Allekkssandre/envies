@@ -45,7 +45,7 @@ export type Gazette = {
 
 /** La flamme, vue par le joueur. */
 export type FlameView = {
-  state: "none" | "received" | "lit" | "blown";
+  state: "none" | "received" | "lit" | "blown" | "snuffed";
   /** À qui le joueur a confié sa flamme. */
   passedTo: string | null;
   /** Krampus caché : peut souffler une flamme reçue. */
@@ -54,6 +54,22 @@ export type FlameView = {
   open: boolean;
   /** À qui la flamme peut être confiée. */
   targets: { id: string; name: string }[];
+};
+
+/** L'épreuve des flocons, pendant un coup de blizzard, vue par le joueur. */
+export type TrialView = {
+  /** `started` : commencée puis interrompue (perdue). */
+  state: "ready" | "started" | "won" | "lost" | "closed";
+  /** Père Noël qui a réussi : deux noms, dont celui qui a soufflé une flamme confiée à `at`. */
+  clue?: { names: [string, string]; at: string } | null;
+  /** Krampus qui a réussi : le souffle d'une bougie, à jouer ou déjà joué. */
+  snuff?: {
+    done: { name: string; hit: boolean } | null;
+    open: boolean;
+    targets: { id: string; name: string }[];
+  };
+  /** Bougies soufflées par le blizzard, pour tous. */
+  snuffed: number;
 };
 
 export type MagicPlayer = {
@@ -139,6 +155,7 @@ export type MagicView = {
   notes: Record<string, NoteMark>;
   /** La flamme, après la Nuit des Krampus ; `null` avant. */
   flame: FlameView | null;
+  trial: TrialView | null;
   gazettes: Gazette[];
   /**
    * Points personnels connus du joueur. Pour un Père Noël, le flair sur un joueur dont le rôle

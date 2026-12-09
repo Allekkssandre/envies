@@ -153,6 +153,23 @@ l'organisation) reçoit dans ce rappel un lien neuf, pour le jeu et pour sa page
 ne vaut plus. Le lien neuf n'est gardé que si le mail est parti ; sinon l'ancien est rétabli et la
 marque reste. `?preview=1` (et `&renew=1`) montre le mail sans rien envoyer.
 
+## Coup de blizzard
+
+L'organisation peut décider qu'une semaine est un coup de blizzard (`magic_games.blizzard_round`,
+réglé en base). Pendant cette semaine, chaque joueur qui peut désigner tente une fois l'épreuve
+des flocons (`magic_trials`, `src/lib/magic/trial.ts`, panneau `Trial.tsx`) :
+
+- 4 flocons, une suite qui s'allonge d'un flocon à chaque tour, jusqu'à 7. Le serveur tire la
+  suite et vérifie la saisie (`trialPassed`). Une épreuve commencée puis interrompue est perdue ;
+- échec : aucune conséquence, l'avantage est perdu ;
+- Père Noël qui réussit : deux noms, dont celui qui a soufflé une flamme (refusée et soufflée),
+  avec l'heure où cette flamme lui avait été confiée (`blowClue`). L'autre nom est tiré parmi les
+  joueurs en jeu ;
+- Krampus qui réussit : il choisit un joueur ; si ce joueur a une bougie allumée, elle est soufflée
+  (`snuffCandle`, flamme marquée `snuffed`). Sinon, le souffle est perdu. Tout le monde voit le
+  nombre de bougies soufflées par le blizzard, jamais par qui ;
+- annonce par mail à tous (`blizzardMail`, route `/api/cron/blizzard`, une seule date).
+
 ## Points personnels et classement
 
 À côté de la Magie, commune à tous, chacun marque des points pour lui. Ils ne changent rien à la Magie ni à la victoire d'un camp. `playerPoints` dans `engine.ts`, semaine par semaine, sur les semaines résolues :

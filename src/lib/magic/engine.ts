@@ -189,6 +189,83 @@ export function resolveRound(input: {
 }
 
 // ---------------------------------------------------------------------------
+// Coup de blizzard (docs/14-magie-de-noel.md § Coup de blizzard)
+// ---------------------------------------------------------------------------
+
+/** Perte en plus du sabotage, par Krampus encore caché, si le blizzard ne les emporte pas tous. */
+export const STORM_LOSS = 4;
+
+/**
+ * Les deux plus désignés, chacun au moins au seuil. Une égalité à cheval sur la deuxième place
+ * n'en démasque aucun des ex aequo : deux à égalité en tête le sont tous deux, trois ne le sont pas.
+ */
+export function blizzardUnmasks(players: readonly Player[], votes: readonly Vote[]) {
+  const { counts, top, leaders } = tally(players, votes);
+  const need = threshold(players.length);
+  const ids: string[] = [];
+  if (top >= need && leaders.length <= 2) {
+    ids.push(...leaders);
+    if (leaders.length === 1) {
+      const rest = Object.entries(counts).filter(([id]) => id !== leaders[0]);
+      const second = Math.max(0, ...rest.map(([, n]) => n));
+      const seconds = rest.filter(([, n]) => n === second);
+      if (second >= need && seconds.length === 1) ids.push(seconds[0]![0]);
+    }
+  }
+  return { ids, counts, top, leaders };
+}
+
+export type BlizzardResult = RoundResult & {
+  counts: Record<string, number>;
+  top: number;
+  leaders: string[];
+  /** Second démasqué du blizzard. */
+  also: string | null;
+  alsoRole: Role | null;
+  /** Perte du blizzard (STORM_LOSS par Krampus encore caché), en plus du sabotage. */
+  storm: number;
+};
+
+/**
+ * Semaine de blizzard : deux démasquages, puis sabotage et perte du blizzard pour chaque Krampus
+ * encore caché. La Magie peut passer sous zéro (`after` négatif) : la dette, que seules les
+ * bougies peuvent rembourser au Miracle.
+ */
+export function resolveBlizzard(input: {
+  round: number;
+  magic: number;
+  startMagic: number;
+  players: readonly Player[];
+  votes: readonly Vote[];
+}): BlizzardResult {
+  const { ids, counts, top, leaders } = blizzardUnmasks(input.players, input.votes);
+  const roleOf = (id: string) => input.players.find((p) => p.id === id)!.role;
+  const raw = ids.reduce((sum, id) => sum + (roleOf(id) === "gr" ? CATCH_GAIN : -WRONG_LOSS), 0);
+  const capped = Math.min(input.startMagic, input.magic + raw);
+  const hidden = input.players.filter((p) => p.role === "gr" && !p.out && !ids.includes(p.id)).length;
+  const sabotage = hidden * SABOTAGE;
+  const storm = hidden * STORM_LOSS;
+  const after = capped - sabotage - storm;
+  const end = hidden === 0 ? "all-caught" : after <= 0 ? "zero" : input.round >= ROUNDS ? "last-round" : null;
+  return {
+    counts,
+    top,
+    leaders,
+    unmasked: ids[0] ?? null,
+    unmaskedRole: ids[0] ? roleOf(ids[0]) : null,
+    also: ids[1] ?? null,
+    alsoRole: ids[1] ? roleOf(ids[1]) : null,
+    accusation: capped - input.magic,
+    sabotage,
+    storm,
+    before: input.magic,
+    after,
+    winner: end === "zero" ? "gr" : end ? "pn" : null,
+    end,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Indices
 // ---------------------------------------------------------------------------
 
@@ -544,7 +621,8 @@ export function playerPoints(
     out.get(id)?.push({ kind, round, points: POINTS[kind], ...(target ? { target } : {}) });
   const inGame = inGameAt;
   for (const { round, votes } of [...rounds].sort((a, b) => a.round - b.round)) {
-    const unmasked = players.find((p) => unmaskedAt(p, round)) ?? null;
+    // Un coup de blizzard peut démasquer deux joueurs la même semaine.
+    const unmasked = new Set(players.filter((p) => unmaskedAt(p, round)).map((p) => p.id));
     const seen = new Set<string>();
     for (const v of votes) {
       const voter = byId.get(v.voter);
@@ -557,9 +635,8 @@ export function playerPoints(
       seen.add(voter.id);
       if (voterRole === "pn") {
         if (targetRole === "gr") add(voter.id, "flair", round, target.id);
-        if (unmasked?.id === target.id)
-          add(voter.id, targetRole === "gr" ? "catch" : "wrong", round, target.id);
-      } else if (unmasked?.id === target.id && targetRole === "pn" && !sanctioned.includes(round)) {
+        if (unmasked.has(target.id)) add(voter.id, targetRole === "gr" ? "catch" : "wrong", round, target.id);
+      } else if (unmasked.has(target.id) && targetRole === "pn" && !sanctioned.includes(round)) {
         add(voter.id, "scheme", round, target.id);
       }
     }

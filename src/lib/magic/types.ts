@@ -35,6 +35,12 @@ export type Gazette = {
    * publiées mais n'ont pas compté, et la Magie n'a pas pu baisser.
    */
   sanction?: boolean;
+  /** Coup de blizzard : second démasqué de la semaine. */
+  unmasked2?: { name: string; role: Role } | null;
+  /** Coup de blizzard : perte en plus du sabotage, pour les Krampus encore cachés. */
+  storm?: number;
+  /** Magie passée sous zéro (négatif) : la dette que les bougies doivent rembourser. */
+  debt?: number;
   winner: Role | null;
   /**
    * `suspended` : la Magie s'est éteinte alors que des bougies brûlaient, la victoire attend la

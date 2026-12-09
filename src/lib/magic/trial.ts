@@ -6,7 +6,7 @@ import type { Rng } from "./engine";
 /** Nombre de flocons sur le plateau. */
 export const TRIAL_PADS = 4;
 /** Longueur de la suite à atteindre pour réussir. */
-export const TRIAL_LENGTH = 7;
+export const TRIAL_LENGTH = 12;
 
 export function trialSequence(rng: Rng): number[] {
   return Array.from({ length: TRIAL_LENGTH }, () => rng(TRIAL_PADS));

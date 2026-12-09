@@ -1,5 +1,8 @@
 import { alibiWeeks, roleAt, type AtoutKind, type Clue, type Role } from "./engine";
 import { flameState, type Flame, type FlameState } from "./flame";
+
+/** Étape d'une flamme dans les coulisses : son état, ou soufflée par le blizzard. */
+export type PathState = FlameState | "snuffed";
 import { clueText } from "./texts";
 
 // Les coulisses, montrées à la révélation : ce que chacun a fait dans l'ombre.
@@ -16,7 +19,7 @@ export type Backstage = {
    * discrets : le chemin commence par « Les lutins » (`state` nul), puis la première personne à
    * qui ils l'ont confiée.
    */
-  flamePaths: { name: string; state: FlameState | null }[][];
+  flamePaths: { name: string; state: PathState | null }[][];
   /** Pouvoirs joués, semaine par semaine. */
   atouts: { round: number; text: string }[];
 };
@@ -50,12 +53,12 @@ export function buildBackstage(input: {
   const flamePaths = flames
     .filter((f) => f.giver === null && f.passedTo)
     .map((root) => {
-      const path: { name: string; state: FlameState | null }[] = [{ name: "Les lutins", state: null }];
+      const path: { name: string; state: PathState | null }[] = [{ name: "Les lutins", state: null }];
       const seen = new Set<string>([root.holder]);
       let f: Flame | undefined = byHolder.get(root.passedTo!);
       while (f && !seen.has(f.holder)) {
         seen.add(f.holder);
-        path.push({ name: name(f.holder), state: flameState(f) });
+        path.push({ name: name(f.holder), state: f.snuffed ? "snuffed" : flameState(f) });
         f = f.passedTo ? byHolder.get(f.passedTo) : undefined;
       }
       return path;
@@ -105,7 +108,8 @@ export function buildBackstage(input: {
   return { krampus, recruits, returned, flamePaths, atouts: lines };
 }
 
-export const FLAME_STATE_LABEL: Record<FlameState, string> = {
+export const FLAME_STATE_LABEL: Record<PathState, string> = {
+  snuffed: "bougie soufflée par le blizzard",
   lit: "bougie allumée",
   blown: "flamme soufflée",
   received: "jamais allumée",

@@ -82,7 +82,9 @@ export function gazetteStory(g: Gazette): Story {
       headline: "Le Miracle de Noël",
       paragraphs: [
         `La Magie de Noël s'était éteinte. Mais ${lit > 1 ? `${lit} bougies brûlaient encore` : "une bougie brûlait encore"}, confiées de main en main pendant les dernières semaines.`,
-        `Ce soir, elles ont rallumé la Magie à ${g.after}. Les Pères Noël ont sauvé Noël.`,
+        g.debt
+          ? `Ce soir, elles ont remboursé une dette de ${points(-g.debt)} et rallumé la Magie à ${g.after}. Les Pères Noël ont sauvé Noël.`
+          : `Ce soir, elles ont rallumé la Magie à ${g.after}. Les Pères Noël ont sauvé Noël.`,
       ],
     };
   }
@@ -98,6 +100,7 @@ export function gazetteStory(g: Gazette): Story {
     };
   }
   const end = endText(g);
+  if (g.storm !== undefined) return blizzardStory(g, end);
   let headline: string;
   const paragraphs: string[] = g.sanction ? [...SANCTION_TEXT] : [];
   if (g.unmasked?.role === "gr") {
@@ -158,6 +161,42 @@ export function gazetteStory(g: Gazette): Story {
     headline: end ?? (g.sanction ? SANCTION_HEADLINE : headline),
     paragraphs,
   };
+}
+
+/** Coup de blizzard : deux démasquages, la perte du blizzard, la dette et les bougies. */
+function blizzardStory(g: Gazette, end: string | null): Story {
+  const caught = [g.unmasked, g.unmasked2].filter((u): u is NonNullable<typeof u> => Boolean(u));
+  const paragraphs: string[] = [
+    caught.length === 2
+      ? "Le blizzard a soufflé sur le Pôle Nord : les deux personnes les plus désignées ont été démasquées."
+      : caught.length === 1
+        ? "Le blizzard a soufflé sur le Pôle Nord, mais une seule personne a réuni assez de voix pour être démasquée."
+        : "Le blizzard a soufflé sur le Pôle Nord, mais les désignations n'ont démasqué personne.",
+    ...caught.map((u) =>
+      u.role === "gr"
+        ? `Le masque de ${u.name} est tombé : c'était bien un Krampus.`
+        : `Le masque de ${u.name} est tombé, mais c'était un Père Noël.`,
+    ),
+  ];
+  if (g.accusation > 0) paragraphs.push(`La Magie reprend des couleurs (+${g.accusation}).`);
+  if (g.accusation < 0) paragraphs.push(`Ces erreurs coûtent de la Magie (−${-g.accusation}).`);
+  if (g.storm) {
+    paragraphs.push(
+      `Le blizzard n'a pas emporté tous les Krampus. Ceux qui restent cachés éteignent ${points(g.sabotage + g.storm)} de Magie.`,
+    );
+  }
+  if (g.debt !== undefined && g.debt < 0) {
+    paragraphs.push(`La Magie tombe sous zéro : une dette de ${points(-g.debt)}.`);
+  }
+  if (g.flames) paragraphs.push(flameStory(g));
+  if (g.end === "suspended") {
+    paragraphs.push(
+      "Assez de bougies brûlent encore pour rembourser la dette : le Miracle attend la révélation.",
+    );
+  } else if (g.end === "zero" && (g.flames?.lit ?? 0) > 0) {
+    paragraphs.push("Les bougies qui brûlent encore ne suffisent pas à rembourser la dette.");
+  }
+  return { when: `Semaine ${g.round}`, headline: end ?? "Le blizzard est passé", paragraphs };
 }
 
 /** La Nuit des Krampus, racontée dans la gazette de la semaine où elle tombe. */
@@ -378,7 +417,7 @@ export const FLAME_SNUFFED_TEXT =
 export const TRIAL_TEXT = {
   title: "L'épreuve des flocons",
   intro:
-    "Le blizzard souffle sur le Pôle Nord. Les flocons s'allument un à un : regardez bien, puis touchez-les dans le même ordre. La suite s'allonge à chaque tour, jusqu'à 7 flocons.",
+    "Le blizzard souffle sur le Pôle Nord. Les flocons s'allument un à un : regardez bien, puis touchez-les dans le même ordre. La suite s'allonge à chaque tour, jusqu'à 12 flocons.",
   stakes: "Une seule tentative. En cas d'échec, aucune conséquence : l'avantage est simplement perdu.",
   rewardPn: "Si vous réussissez, les lutins vous donnent deux noms. L'un des deux a soufflé une flamme.",
   rewardGr:

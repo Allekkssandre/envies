@@ -23,7 +23,10 @@ import {
   makeClue,
   playerPoints,
   pointTotal,
+  resolveBlizzard,
   resolveRound,
+  type BlizzardResult,
+  type RoundResult,
   startMagic,
   threshold,
   validVotes,
@@ -436,24 +439,32 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
   // Manche de sanction (organisation) : les désignations des Krampus restent publiées dans la
   // gazette (`votes`) mais ne comptent pas, et la Magie ne baisse pas (docs § Manche de sanction).
   const sanction = game.sanction_round === round;
-  const res = resolveRound({
-    round,
-    magic: game.magic,
-    startMagic: game.start_magic,
-    players: roster,
-    votes,
-    dark,
-    sanction,
-  });
+  // Coup de blizzard (organisation) : deux démasquages, perte du blizzard, dette possible.
+  const blizzard = game.blizzard_round === round;
+  const res: RoundResult & Partial<BlizzardResult> & { top: number; leaders: string[] } = blizzard
+    ? resolveBlizzard({ round, magic: game.magic, startMagic: game.start_magic, players: roster, votes })
+    : resolveRound({
+        round,
+        magic: game.magic,
+        startMagic: game.start_magic,
+        players: roster,
+        votes,
+        dark,
+        sanction,
+      });
   const { top, leaders } = res;
+  const also = res.also ?? null;
   const names = displayNames(roster);
   const atouts = await loadAtouts(db, game.santa_id);
   // Fausse piste : le premier Krampus qui l'a préparée cette semaine remplace l'indice.
   const fake = atouts.find((a) => a.kind === "fausse_piste" && a.round === round && a.clue)?.clue;
-  const after = roster.map((p) => (p.id === res.unmasked ? { ...p, out: true, outRound: round } : p));
+  const after = roster.map((p) =>
+    p.id === res.unmasked || p.id === also ? { ...p, out: true, outRound: round } : p,
+  );
 
   const players: NonNullable<Commit["players"]> = [];
   if (res.unmasked) players.push({ id: res.unmasked, out_round: round, out_role: res.unmaskedRole! });
+  if (also) players.push({ id: also, out_round: round, out_role: res.alsoRole! });
   const certs = round === CERT_ROUND && !res.end ? certificates(after, randomInt) : null;
   for (const [id, cert] of certs ?? []) {
     const p = after.find((x) => x.id === id)!;
@@ -468,7 +479,7 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
       : null;
   const recruits = new Set(night?.recruits ?? []);
   // En partant, les Krampus emportent de la Magie (docs/14-magie-de-noel.md § La Nuit des Krampus).
-  const magic = night ? nightMagic(res.after, night.hidden) : res.after;
+  const magic = night ? nightMagic(res.after, night.hidden) : Math.max(0, res.after);
   const projection = night ? Math.max(0, magic - night.hidden * SABOTAGE * (ROUNDS - round)) : 0;
   // La même nuit, les Krampus démasqués reviennent en jeu, Pères Noël. Annoncé dans la gazette.
   const returned = night ? after.filter((p) => p.out && p.role === "gr") : [];
@@ -501,7 +512,10 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
           flameStats(await ensureFlames(db, game, roster), round)
         : null;
   // Avant la dernière semaine, elle continue, Magie éteinte, jusqu'à la dernière semaine.
-  const candles = res.end === "zero" && round > NIGHT_ROUND && (flames?.lit ?? 0) > 0;
+  // Blizzard : la dette (Magie sous zéro) n'est remboursée que s'il reste plus de bougies que de
+  // points de dette.
+  const debt = blizzard && res.after <= 0 ? res.after : 0;
+  const candles = res.end === "zero" && round > NIGHT_ROUND && (flames?.lit ?? 0) + debt > 0;
   const held = candles && !dark && round < ROUNDS;
   const suspended = candles && !held;
   const end: Gazette["end"] = held ? null : suspended ? "suspended" : res.end;
@@ -519,6 +533,13 @@ async function resolveNext(db: Db, game: Game): Promise<void> {
     clue: end ? null : (fake ?? makeClue(round + 1, next, randomInt)),
     certs: Boolean(certs?.size),
     ...(sanction ? { sanction: true } : {}),
+    ...(blizzard
+      ? {
+          unmasked2: also ? { name: names.get(also)!, role: res.alsoRole! } : null,
+          storm: res.storm ?? 0,
+          ...(debt < 0 ? { debt } : {}),
+        }
+      : {}),
     ...(night
       ? {
           night: {
@@ -1417,9 +1438,12 @@ export async function revealMagic(santaId: string): Promise<boolean> {
       .eq("santa_id", santaId)
       .eq("round", game.round)
       .maybeSingle();
-    const suspended = (last?.data as unknown as Gazette | undefined)?.end === "suspended";
+    const lastGazette = last?.data as unknown as Gazette | undefined;
+    const suspended = lastGazette?.end === "suspended";
     const lit = suspended ? flameStats(await loadFlames(db, santaId), 0).lit : 0;
-    const relit = miracleMagic(lit, game.start_magic);
+    // Coup de blizzard : les bougies remboursent d'abord la dette.
+    const debt = suspended ? (lastGazette?.debt ?? 0) : 0;
+    const relit = miracleMagic(Math.max(1, lit + debt), game.start_magic);
     const miracle: Gazette | null = suspended
       ? {
           round: game.round + 1,
@@ -1433,6 +1457,7 @@ export async function revealMagic(santaId: string): Promise<boolean> {
           clue: null,
           certs: false,
           flames: { lit, blown: 0 },
+          ...(debt < 0 ? { debt } : {}),
           winner: "pn",
           end: "miracle",
         }

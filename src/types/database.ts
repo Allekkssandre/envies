@@ -615,6 +615,8 @@ export type Database = {
       }
       magic_games: {
         Row: {
+          announce_key_hash: string | null
+          announced_at: string | null
           created_at: string
           magic: number
           reveal: Json | null
@@ -632,6 +634,8 @@ export type Database = {
           winner: "pn" | "gr" | null
         }
         Insert: {
+          announce_key_hash?: string | null
+          announced_at?: string | null
           created_at?: string
           magic: number
           reveal?: Json | null
@@ -649,6 +653,8 @@ export type Database = {
           winner?: "pn" | "gr" | null
         }
         Update: {
+          announce_key_hash?: string | null
+          announced_at?: string | null
           created_at?: string
           magic?: number
           reveal?: Json | null

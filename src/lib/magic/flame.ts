@@ -12,6 +12,10 @@ export type Flame = {
   litRound: number | null;
   blownRound: number | null;
   passedTo: string | null;
+  /** Bougie allumée puis soufflée par un Krampus lors d'un coup de blizzard. */
+  snuffed?: boolean;
+  /** Quand la flamme a été confiée à `holder`. */
+  receivedAt?: string;
 };
 
 export type FlameState = "received" | "lit" | "blown";

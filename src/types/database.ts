@@ -620,6 +620,7 @@ export type Database = {
           reveal: Json | null
           reveal_mailed_at: string | null
           round: number
+          blizzard_round: number | null
           round_days: number
           sanction_round: number | null
           santa_id: string
@@ -635,6 +636,7 @@ export type Database = {
           reveal?: Json | null
           reveal_mailed_at?: string | null
           round?: number
+          blizzard_round?: number | null
           round_days?: number
           sanction_round?: number | null
           santa_id: string
@@ -650,6 +652,7 @@ export type Database = {
           reveal?: Json | null
           reveal_mailed_at?: string | null
           round?: number
+          blizzard_round?: number | null
           round_days?: number
           sanction_round?: number | null
           santa_id?: string
@@ -706,6 +709,39 @@ export type Database = {
           resolved_at?: string
           round?: number
           santa_id?: string
+        }
+        Relationships: []
+      }
+      magic_trials: {
+        Row: {
+          finished_at: string | null
+          participant_id: string
+          round: number
+          santa_id: string
+          secret: string | null
+          sequence: string
+          started_at: string
+          success: boolean | null
+        }
+        Insert: {
+          finished_at?: string | null
+          participant_id: string
+          round: number
+          santa_id: string
+          secret?: string | null
+          sequence: string
+          started_at?: string
+          success?: boolean | null
+        }
+        Update: {
+          finished_at?: string | null
+          participant_id?: string
+          round?: number
+          santa_id?: string
+          secret?: string | null
+          sequence?: string
+          started_at?: string
+          success?: boolean | null
         }
         Relationships: []
       }

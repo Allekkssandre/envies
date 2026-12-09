@@ -229,6 +229,47 @@ export function reminderMail(
   });
 }
 
+/** Annonce du coup de blizzard : règles de la dernière semaine et épreuve des flocons. */
+export function blizzardMail(
+  to: string,
+  firstName: string,
+  c: { title: string; url: string | null; deadline: string },
+): Mail {
+  return layout({
+    to,
+    toName: firstName,
+    subject: "La Magie de Noël : coup de blizzard sur le Pôle Nord",
+    kicker: c.title,
+    heading: "Coup de blizzard sur le Pôle Nord",
+    blocks: [
+      {
+        kind: "p",
+        text: "Un Krampus est tombé la semaine dernière. Il en reste deux, cachés parmi vous. Pour cette dernière semaine, un blizzard se lève et change les règles.",
+      },
+      {
+        kind: "p",
+        text: "Cette semaine, les deux personnes les plus désignées sont démasquées. Si ce sont les deux derniers Krampus, Noël est sauvé. Sinon, chaque Krampus encore caché au coup de sifflet final éteint 4 points de Magie, en plus de son sabotage habituel.",
+      },
+      {
+        kind: "p",
+        text: "La Magie peut alors passer sous zéro. Seules les bougies allumées pourront rembourser cette dette : chaque bougie rallume un point. S'il y a plus de bougies que de points de dette, les Pères Noël gagnent. Sinon, les Krampus l'emportent.",
+      },
+      {
+        kind: "p",
+        text: "Dès ce soir, une épreuve vous attend sur votre page : l'épreuve des flocons. Les flocons s'allument un à un, en une suite de plus en plus longue : reproduisez-la. Une seule tentative. En cas d'échec, aucune conséquence : l'avantage est simplement perdu.",
+      },
+      {
+        kind: "p",
+        text: "Un Père Noël qui réussit apprend deux noms : l'un des deux a soufflé une flamme. Un Krampus qui réussit peut souffler la bougie d'un joueur. Le nombre de bougies soufflées sera annoncé à tous, sans dire par qui.",
+      },
+      { kind: "clue", label: "Fin des désignations", text: c.deadline },
+      { kind: "small", text: "Les lutins vous souhaitent bon courage dans la tempête." },
+    ],
+    url: c.url,
+    cta: "Relever l'épreuve",
+  });
+}
+
 export function flameMail(to: string, firstName: string, c: { title: string; url: string | null }): Mail {
   return layout({
     to,

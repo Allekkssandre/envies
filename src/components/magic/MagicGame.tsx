@@ -22,6 +22,7 @@ import type { MagicView } from "@/lib/magic/types";
 import { getMagicView, voteMagic } from "@/server/actions/magic";
 import { FLAME_STATE_LABEL } from "@/lib/magic/backstage";
 import { AtoutPanel, FlamePanel, NotebookPanel } from "./Extras";
+import { TrialPanel } from "./Trial";
 import { Flourish, Garland, HollyPin } from "./Decor";
 import { GazetteCard } from "./GazetteCard";
 import { MagicGlobe } from "./MagicGlobe";
@@ -117,6 +118,7 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
           {view.reveal ? <Reveal view={view} /> : null}
           {view.backstage ? <Backstage backstage={view.backstage} /> : null}
           <SuspectPanel view={view} pending={pending} onVote={vote} />
+          <TrialPanel view={view} token={token} refresh={refresh} />
           <FlamePanel view={view} token={token} refresh={refresh} />
           <AtoutPanel view={view} token={token} refresh={refresh} />
           <ScorePanel view={view} />

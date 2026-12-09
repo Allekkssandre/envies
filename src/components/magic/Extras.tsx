@@ -7,6 +7,7 @@ import { ATOUTS, type AtoutKind } from "@/lib/magic/engine";
 import {
   ATOUT_NAME,
   ATOUT_TEXT,
+  FLAME_SNUFFED_TEXT,
   FLAME_TEXT,
   atoutResultText,
   clueText,
@@ -38,7 +39,7 @@ function useAct(refresh: () => Promise<void>) {
   return [pending, act] as const;
 }
 
-function Panel({
+export function Panel({
   title,
   icon,
   tone = "sapin",
@@ -69,7 +70,7 @@ function Panel({
   );
 }
 
-const soft = "m-0 text-[15px] leading-normal text-[var(--mg-soft)]";
+export const soft = "m-0 text-[15px] leading-normal text-[var(--mg-soft)]";
 
 // ---------------------------------------------------------------------------
 // Atout
@@ -389,6 +390,8 @@ export function FlamePanel({
     body = <p className={soft}>{FLAME_TEXT.none}</p>;
   } else if (flame.state === "blown") {
     body = <p className={box}>{FLAME_TEXT.blown}</p>;
+  } else if (flame.state === "snuffed") {
+    body = <p className={box}>{FLAME_SNUFFED_TEXT}</p>;
   } else if (flame.state === "lit" && flame.passedTo) {
     body = <p className={box}>{flamePassedText(flame.passedTo)}</p>;
   } else if (!flame.open) {

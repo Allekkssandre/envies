@@ -256,11 +256,11 @@ export function blizzardMail(
       },
       {
         kind: "p",
-        text: "Dès ce soir, une épreuve vous attend sur votre page : l'épreuve des flocons. Les flocons s'allument un à un, en une suite de plus en plus longue : reproduisez-la. Une seule tentative. En cas d'échec, aucune conséquence : l'avantage est simplement perdu.",
+        text: "Dès ce soir, un mini-jeu de mémoire vous attend sur votre page : l'épreuve des flocons. Les flocons s'allument un à un, en une suite de plus en plus longue : reproduisez-la. Une seule tentative. En cas d'échec, aucune conséquence : l'avantage est simplement perdu.",
       },
       {
         kind: "p",
-        text: "Un Père Noël qui réussit apprend deux noms : l'un des deux a soufflé une flamme. Un Krampus qui réussit peut souffler la bougie d'un joueur. Le nombre de bougies soufflées sera annoncé à tous, sans dire par qui.",
+        text: "Si vous réussissez le mini-jeu de mémoire, vous obtenez un avantage qui dépend de votre rôle. Un Père Noël qui réussit le jeu obtient deux noms : l'un des deux est le nom d'un joueur qui a soufflé une flamme durant la manche précédente. Un Krampus qui réussit pourra souffler la bougie d'un joueur. Le nombre de bougies soufflées sera annoncé à tous, sans dire par qui.",
       },
       { kind: "clue", label: "Fin des désignations", text: c.deadline },
       { kind: "small", text: "Les lutins vous souhaitent bon courage dans la tempête." },

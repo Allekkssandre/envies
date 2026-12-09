@@ -170,6 +170,19 @@ des flocons (`magic_trials`, `src/lib/magic/trial.ts`, panneau `Trial.tsx`) :
   nombre de bougies soufflées par le blizzard, jamais par qui ;
 - annonce par mail à tous (`blizzardMail`, route `/api/cron/blizzard`, une seule date).
 
+Clôture d'une semaine de blizzard (`resolveBlizzard`) :
+
+- les deux plus désignés sont démasqués, chacun au moins au seuil. Deux ex aequo en tête le sont
+  tous deux ; une égalité à cheval sur la deuxième place ne démasque pas les ex aequo ;
+- chaque démasquage garde son effet (+2 pour un Krampus, −1 pour une erreur) ;
+- chaque Krampus encore caché retire le sabotage habituel, plus `STORM_LOSS` (4) ;
+- la Magie peut passer sous zéro : la dette (`Gazette.debt`). Si la Magie finit à zéro ou moins, les
+  bougies allumées la remboursent : s'il y a plus de bougies que de points de dette, la partie est
+  suspendue et le Miracle (révélation) rallume la Magie de `bougies + dette`, Pères Noël gagnants ;
+  sinon les Krampus gagnent ;
+- la gazette raconte les deux démasquages, la perte du blizzard, la dette et les bougies ; les
+  coulisses distinguent les bougies soufflées par le blizzard.
+
 ## Points personnels et classement
 
 À côté de la Magie, commune à tous, chacun marque des points pour lui. Ils ne changent rien à la Magie ni à la victoire d'un camp. `playerPoints` dans `engine.ts`, semaine par semaine, sur les semaines résolues :

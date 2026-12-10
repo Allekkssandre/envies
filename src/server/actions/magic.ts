@@ -18,6 +18,7 @@ import {
   startTrial,
   playTrialLoupe,
   castLoupeVote,
+  answerRedemption,
 } from "@/server/magic/game";
 import { TRIAL_LENGTH, TRIAL_PADS } from "@/lib/magic/trial";
 import { loadLutinContext } from "@/server/santa/db";
@@ -281,6 +282,23 @@ export async function loupeVoteMagic(token: string, targets: [string, string]): 
     return ok(null);
   } catch (error) {
     logError("loupeVoteMagic", error);
+    return fail("INTERNAL", GENERIC_ERROR);
+  }
+}
+
+const redemptionInput = z.enum(["yes", "no"]);
+
+export async function redemptionMagic(token: string, choice: "yes" | "no"): Promise<Result<null>> {
+  const parsed = redemptionInput.safeParse(choice);
+  const me = await player(token, "jeu");
+  if (!me || !parsed.success) return fail("VALIDATION", GENERIC_ERROR);
+  try {
+    const result = await answerRedemption(me.santaId, me.id, parsed.data);
+    if (result === "closed") return fail("CONFLICT", "Cette proposition est close.");
+    if (result === "used") return fail("CONFLICT", "Vous avez déjà répondu.");
+    return ok(null);
+  } catch (error) {
+    logError("redemptionMagic", error);
     return fail("INTERNAL", GENERIC_ERROR);
   }
 }

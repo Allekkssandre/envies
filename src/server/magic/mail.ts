@@ -409,3 +409,32 @@ export function loupeResultMail(
     cta: "Voir la partie",
   });
 }
+
+/** Mail simple de l'organisation : textes réglés en base (main tendue). */
+export function storyMail(
+  to: string,
+  firstName: string,
+  c: {
+    title: string;
+    url: string | null;
+    subject: string;
+    heading: string;
+    paragraphs: readonly string[];
+    cta: string;
+    clue?: { label: string; text: string };
+  },
+): Mail {
+  return layout({
+    to,
+    toName: firstName,
+    subject: c.subject,
+    kicker: c.title,
+    heading: c.heading,
+    blocks: [
+      ...c.paragraphs.map((text) => ({ kind: "p" as const, text })),
+      ...(c.clue ? [{ kind: "clue" as const, label: c.clue.label, text: c.clue.text }] : []),
+    ],
+    url: c.url,
+    cta: c.cta,
+  });
+}

@@ -23,6 +23,7 @@ import { getMagicView, voteMagic } from "@/server/actions/magic";
 import { FLAME_STATE_LABEL } from "@/lib/magic/backstage";
 import { AtoutPanel, FlamePanel, NotebookPanel } from "./Extras";
 import { LoupeVotePanel } from "./LoupeVote";
+import { RedemptionPanel } from "./Redemption";
 import { TrialPanel } from "./Trial";
 import { Flourish, Garland, HollyPin } from "./Decor";
 import { GazetteCard } from "./GazetteCard";
@@ -118,6 +119,7 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
         <div className="flex flex-col gap-10">
           {view.reveal ? <Reveal view={view} /> : null}
           {view.backstage ? <Backstage backstage={view.backstage} /> : null}
+          <RedemptionPanel view={view} token={token} refresh={refresh} />
           <SuspectPanel view={view} pending={pending} onVote={vote} />
           <TrialPanel view={view} token={token} refresh={refresh} />
           <LoupeVotePanel view={view} token={token} refresh={refresh} />

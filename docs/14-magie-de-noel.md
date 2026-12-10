@@ -208,6 +208,21 @@ Déclenchement : la première page ouverte après l'échéance, le cron, ou les 
 `/api/organisation/bilan-epreuve` et `/api/organisation/loupe`. Sans effet avant l'échéance ou
 après l'envoi.
 
+### Main tendue
+
+L'organisation peut faire une offre à un joueur démasqué (`magic_games.redemption`, réglage en
+base : joueur, ouverture, échéance, textes). Le joueur reçoit un mail à l'ouverture, puis répond
+une fois sur sa page, oui ou non, sans retour. Sans réponse à l'échéance, le choix est `silence`.
+
+- oui : le joueur devient Père Noël à partir de la semaine en cours. Il reste démasqué (on ne
+  peut plus le désigner). Les lutins posent sa désignation sur le Krampus caché le moins désigné à
+  cet instant (au hasard entre ex aequo) ; il ne peut plus la changer, ni jouer de pouvoir ;
+- non ou silence : rien ne change pour lui ;
+- dans les trois cas, un mail part à tous, avec le texte réglé en base pour ce choix.
+
+Déclenchement : la première page ouverte après l'heure, ou la route
+`/api/organisation/main-tendue`. Sans effet avant l'heure ou une fois fait.
+
 ## Points personnels et classement
 
 À côté de la Magie, commune à tous, chacun marque des points pour lui. Ils ne changent rien à la Magie ni à la victoire d'un camp. `playerPoints` dans `engine.ts`, semaine par semaine, sur les semaines résolues :

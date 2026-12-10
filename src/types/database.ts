@@ -658,6 +658,10 @@ export type Database = {
           loupe_vote_result: Json | null
           loupe_vote_until: string | null
           trial_report_at: string | null
+          redemption: Json | null
+          redemption_choice: string | null
+          redemption_decided_at: string | null
+          redemption_sent_at: string | null
         }
         Insert: {
           announce_key_hash?: string | null
@@ -682,6 +686,10 @@ export type Database = {
           loupe_vote_result?: Json | null
           loupe_vote_until?: string | null
           trial_report_at?: string | null
+          redemption?: Json | null
+          redemption_choice?: string | null
+          redemption_decided_at?: string | null
+          redemption_sent_at?: string | null
         }
         Update: {
           announce_key_hash?: string | null
@@ -706,6 +714,10 @@ export type Database = {
           loupe_vote_result?: Json | null
           loupe_vote_until?: string | null
           trial_report_at?: string | null
+          redemption?: Json | null
+          redemption_choice?: string | null
+          redemption_decided_at?: string | null
+          redemption_sent_at?: string | null
         }
         Relationships: []
       }

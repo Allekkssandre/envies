@@ -73,7 +73,15 @@ import {
   type Flame,
 } from "@/lib/magic/flame";
 import { buildBackstage } from "@/lib/magic/backstage";
-import { blizzardMail, flameMail, gazetteMail, openingMail, reminderMail, revealMail } from "./mail";
+import {
+  blizzardMail,
+  flameMail,
+  trialReminderMail,
+  gazetteMail,
+  openingMail,
+  reminderMail,
+  revealMail,
+} from "./mail";
 import {
   blowClue,
   decodeSequence,
@@ -888,6 +896,50 @@ async function trialView(
       }
     : null;
   return { ...base, state: "won", clue };
+}
+
+/**
+ * Rappel de l'épreuve aux joueurs qui peuvent la tenter et ne l'ont pas encore commencée.
+ * Déclenché par l'organisation avec une clé à usage unique (empreinte dans `announce_key_hash`).
+ */
+export async function sendTrialReminder(
+  santaId: string,
+  key: string,
+): Promise<{ sent: number; names: string[] } | { skipped: string }> {
+  const db = getServiceDb();
+  const game = await loadGame(db, santaId);
+  if (!game || !trialOpen(game)) return { skipped: "pas d'épreuve en cours" };
+  const hash = createHash("sha256").update(key).digest("hex");
+  if (!game.announce_key_hash || game.announce_key_hash !== hash) return { skipped: "clé refusée" };
+  const { data: claimed } = await db
+    .from("magic_games")
+    .update({ announce_key_hash: null })
+    .eq("santa_id", santaId)
+    .eq("announce_key_hash", hash)
+    .select("santa_id");
+  if (!claimed?.length) return { skipped: "clé refusée" };
+  const [roster, { data: santa }, { data: trials }] = await Promise.all([
+    loadRoster(db, santaId),
+    db.from("santas").select("title").eq("id", santaId).maybeSingle(),
+    db.from("magic_trials").select("participant_id").eq("santa_id", santaId),
+  ]);
+  if (!santa) return { skipped: "secret santa introuvable" };
+  const tried = new Set((trials ?? []).map((t) => t.participant_id));
+  const names = displayNames(roster);
+  const until = formatMoment(game.trial_until ?? new Date(roundEnd(game, game.round + 1)).toISOString());
+  const sentTo: string[] = [];
+  for (const p of roster.filter((r) => canVote(r) && !tried.has(r.id))) {
+    const result = await sendMail(
+      trialReminderMail(p.email, p.firstName, {
+        title: santa.title,
+        url: personalUrl(santaId, p),
+        trialUntil: until,
+      }),
+    );
+    if (result.ok) sentTo.push(names.get(p.id)!);
+    else console.error("trial reminder", p.id, result.error);
+  }
+  return { sent: sentTo.length, names: sentTo };
 }
 
 export type AnnouncementReport = { sent: number; total: number } | { skipped: string };

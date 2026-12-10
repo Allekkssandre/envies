@@ -70,6 +70,12 @@ export type TrialView = {
   clue?: { names: [string, string]; at: string } | null;
   /** Krampus qui a réussi : tous les Krampus cachés ont-ils réussi (deux bougies soufflées) ? */
   pact?: "waiting" | "done";
+  /** Récompense spéciale : une Loupe, à jouer ou déjà jouée. */
+  loupe?: {
+    done: { names: [string, string]; found: boolean } | null;
+    open: boolean;
+    targets: { id: string; name: string }[];
+  };
   /** Fin de l'épreuve (ISO) ; nulle : jusqu'à la clôture de la semaine. */
   until: string | null;
   /** Bougies soufflées par le blizzard, pour tous. */

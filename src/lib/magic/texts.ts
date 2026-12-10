@@ -428,6 +428,8 @@ export const TRIAL_TEXT = {
   lost: "Épreuve manquée. Aucune conséquence, mais l'avantage est perdu.",
   interrupted: "Épreuve interrompue : l'avantage est perdu.",
   noClue: "Épreuve réussie. Mais les lutins n'ont aucune flamme soufflée à vous révéler.",
+  loupePick:
+    "Épreuve réussie, et les lutins vous réservaient une surprise : au lieu d'un indice, vous gagnez une Loupe. Choisissez deux joueurs : les lutins vous diront en secret si au moins l'un des deux est un Krampus.",
   pactWaiting:
     "Épreuve réussie. Si l'autre Krampus réussit aussi avant la fin de l'épreuve, le blizzard soufflera deux bougies au hasard.",
   pactDone: "Les deux Krampus ont réussi l'épreuve : le blizzard a soufflé deux bougies au hasard.",
@@ -436,6 +438,11 @@ export const TRIAL_TEXT = {
 
 export const trialClueText = (a: string, b: string, at: string) =>
   `Épreuve réussie. Les lutins sont formels : soit ${a}, soit ${b} a soufflé une flamme, celle qui lui avait été confiée le ${formatMoment(at)}.`;
+
+export const trialLoupeText = (x: string, y: string, found: boolean) =>
+  found
+    ? `Les lutins ont regardé de près ${x} et ${y} : au moins l'un des deux est un Krampus.`
+    : `Les lutins ont regardé de près ${x} et ${y} : ils n'ont rien trouvé de suspect.`;
 
 export const trialUntilText = (until: string) =>
   `L'épreuve est ouverte jusqu'au ${formatMoment(until)}. Ensuite, les avantages non obtenus sont perdus.`;

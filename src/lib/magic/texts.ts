@@ -434,6 +434,8 @@ export const TRIAL_TEXT = {
     "Épreuve réussie. Si l'autre Krampus réussit aussi avant la fin de l'épreuve, le blizzard soufflera deux bougies au hasard.",
   pactDone: "Les deux Krampus ont réussi l'épreuve : le blizzard a soufflé deux bougies au hasard.",
   closed: "L'épreuve est close.",
+  loupeToVote:
+    "Votre Loupe n'a pas été jouée avant la fin de l'épreuve : elle passe au vote de tous les joueurs.",
 } as const;
 
 export const trialClueText = (a: string, b: string, at: string) =>
@@ -451,3 +453,50 @@ export function snuffedCountText(n: number): string {
   if (n === 0) return "Aucune bougie n'a encore été soufflée par le blizzard.";
   return n === 1 ? "Le blizzard a déjà soufflé une bougie." : `Le blizzard a déjà soufflé ${n} bougies.`;
 }
+
+// ---------------------------------------------------------------------------
+// Loupe collective
+// ---------------------------------------------------------------------------
+
+/** « A », « A et B », « A, B et C ». */
+export function nameList(names: readonly string[]): string {
+  if (names.length < 2) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
+}
+
+export const LOUPE_VOTE_TEXT = {
+  title: "La Loupe de tous",
+  pick: "Désignez deux joueurs. La Loupe examinera les deux plus désignés, ex aequo compris, et dira si au moins l'un d'eux est un Krampus.",
+  final: "Un vote validé est définitif.",
+  alibi: "Une Loupe ne voit rien chez un joueur couvert par un alibi.",
+  watch: "Les joueurs encore en jeu votent pour la Loupe. Le résultat sera annoncé à tous.",
+  closing: "Le vote est clos. Les lutins préparent le résultat.",
+  none: "Personne n'a voté : la Loupe n'a rien examiné.",
+  tie: "Les plus désignés étaient ex aequo : la Loupe les a tous examinés.",
+} as const;
+
+export const loupeVoteIntro = (count: number) =>
+  count > 1
+    ? `${count} Loupes n'ont pas été jouées à temps : les lutins les confient à tous les joueurs.`
+    : "Une Loupe n'a pas été jouée à temps : les lutins la confient à tous les joueurs.";
+
+export const loupeVoteMineText = (a: string, b: string) => `Vous avez désigné ${a} et ${b}.`;
+
+export const loupeVoteCountText = (votes: number, total: number) =>
+  `${votes} ${votes > 1 ? "votes" : "vote"} sur ${total}.`;
+
+export const loupeVoteUntilText = (iso: string) =>
+  `Le vote ferme le ${formatMoment(iso)}, ou plus tôt si tout le monde a voté.`;
+
+export const loupeVoteResultText = (names: readonly string[], found: boolean) => {
+  if (!names.length) return LOUPE_VOTE_TEXT.none;
+  const who = nameList(names);
+  if (names.length === 1)
+    return found
+      ? `La Loupe a examiné ${who} : c'est un Krampus.`
+      : `La Loupe a examiné ${who} : elle n'a rien trouvé de suspect.`;
+  const some = names.length === 2 ? "au moins l'un des deux" : "au moins l'un d'eux";
+  return found
+    ? `La Loupe a examiné ${who} : ${some} est un Krampus.`
+    : `La Loupe a examiné ${who} : elle n'a rien trouvé de suspect.`;
+};

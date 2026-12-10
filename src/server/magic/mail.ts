@@ -7,6 +7,9 @@ import {
   endText,
   formatMoment,
   gazetteStory,
+  LOUPE_VOTE_TEXT,
+  loupeVoteIntro,
+  loupeVoteResultText,
 } from "@/lib/magic/texts";
 import type { Gazette } from "@/lib/magic/types";
 import type { Mail } from "@/server/santa/mail";
@@ -311,5 +314,98 @@ export function flameMail(to: string, firstName: string, c: { title: string; url
     ],
     url: c.url,
     cta: "Allumer ma bougie",
+  });
+}
+
+const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
+
+export type TrialReportFacts = {
+  done: number;
+  total: number;
+  won: number;
+  lost: number;
+  krampusBoth: boolean;
+  snuffed: number;
+  lit: number;
+  allPlayed: boolean;
+  loupes: number;
+  voteUntil: string | null;
+};
+
+/** Bilan de l'épreuve des flocons, à tous, à sa clôture ; et la Loupe collective s'il en reste. */
+export function trialReportMail(
+  to: string,
+  firstName: string,
+  c: TrialReportFacts & { title: string; url: string | null; deadline: string; canVote: boolean },
+): Mail {
+  const blocks: Block[] = [
+    {
+      kind: "p",
+      text: `${c.done} ${plural(c.done, "joueur", "joueurs")} sur ${c.total} ${plural(c.done, "a", "ont")} tenté l'épreuve : ${c.won} ${plural(c.won, "l'a réussie", "l'ont réussie")}, ${c.lost} ${plural(c.lost, "l'a échouée", "l'ont échouée")}.`,
+    },
+    {
+      kind: "p",
+      text: c.krampusBoth
+        ? `Il fallait que les deux Krampus réussissent l'épreuve pour que le blizzard souffle des bougies. C'est le cas : le blizzard a soufflé ${c.snuffed} ${plural(c.snuffed, "bougie", "bougies")}.`
+        : "Il fallait que les deux Krampus réussissent l'épreuve pour que le blizzard souffle des bougies. Ce n'est pas le cas : aucune bougie n'est soufflée.",
+    },
+    {
+      kind: "p",
+      text: `Il reste ${c.lit} ${plural(c.lit, "bougie allumée", "bougies allumées")} en jeu.`,
+    },
+    {
+      kind: "p",
+      text: c.allPlayed ? "Tous les pouvoirs ont été joués." : "Tous les pouvoirs n'ont pas été joués.",
+    },
+  ];
+  if (c.loupes > 0) {
+    blocks.push(
+      {
+        kind: "p",
+        text: `${loupeVoteIntro(c.loupes)} ${
+          c.canVote
+            ? "Sur votre page, désignez deux joueurs. La Loupe examinera les deux plus désignés, ex aequo compris, et dira si au moins l'un d'eux est un Krampus."
+            : "Les joueurs encore en jeu désignent chacun deux joueurs. La Loupe examinera les deux plus désignés, ex aequo compris, et dira si au moins l'un d'eux est un Krampus."
+        }`,
+      },
+      {
+        kind: "p",
+        text: `${c.canVote ? `${LOUPE_VOTE_TEXT.final} ` : ""}Le vote ferme le ${c.voteUntil}, ou plus tôt si tout le monde a voté. Le résultat partira alors à tous. ${LOUPE_VOTE_TEXT.alibi}`,
+      },
+      { kind: "clue", label: "Fin du vote de la Loupe", text: c.voteUntil ?? c.deadline },
+    );
+  }
+  blocks.push({ kind: "clue", label: "Fin des désignations", text: c.deadline });
+  return layout({
+    to,
+    toName: firstName,
+    subject: "La Magie de Noël : bilan de l'épreuve des flocons",
+    kicker: c.title,
+    heading: "L'épreuve des flocons est terminée",
+    blocks,
+    url: c.url,
+    cta: c.loupes > 0 && c.canVote ? "Voter pour la Loupe" : "Voir la partie",
+  });
+}
+
+/** Résultat de la Loupe collective, à tous. */
+export function loupeResultMail(
+  to: string,
+  firstName: string,
+  c: { title: string; url: string | null; names: string[]; found: boolean; deadline: string },
+): Mail {
+  const blocks: Block[] = [{ kind: "p", text: loupeVoteResultText(c.names, c.found) }];
+  if (c.names.length > 2) blocks.push({ kind: "p", text: LOUPE_VOTE_TEXT.tie });
+  if (c.names.length) blocks.push({ kind: "small", text: LOUPE_VOTE_TEXT.alibi });
+  blocks.push({ kind: "clue", label: "Fin des désignations", text: c.deadline });
+  return layout({
+    to,
+    toName: firstName,
+    subject: "La Magie de Noël : résultat de la Loupe",
+    kicker: c.title,
+    heading: "Ce que la Loupe a vu",
+    blocks,
+    url: c.url,
+    cta: "Voir la partie",
   });
 }

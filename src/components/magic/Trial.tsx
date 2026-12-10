@@ -197,7 +197,7 @@ export function TrialPanel({
     body = l.done ? (
       <p className={box}>{trialLoupeText(l.done.names[0], l.done.names[1], l.done.found)}</p>
     ) : !l.open ? (
-      <p className={box}>{TRIAL_TEXT.closed}</p>
+      <p className={box}>{TRIAL_TEXT.loupeToVote}</p>
     ) : (
       <>
         <p className={box}>{TRIAL_TEXT.loupePick}</p>

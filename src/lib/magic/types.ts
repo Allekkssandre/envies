@@ -166,6 +166,8 @@ export type MagicView = {
   /** La flamme, après la Nuit des Krampus ; `null` avant. */
   flame: FlameView | null;
   trial: TrialView | null;
+  /** Loupe collective, après le bilan de l'épreuve ; `null` sans Loupe à voter. */
+  loupeVote: LoupeVoteView | null;
   gazettes: Gazette[];
   /**
    * Points personnels connus du joueur. Pour un Père Noël, le flair sur un joueur dont le rôle
@@ -202,4 +204,23 @@ export type MagicTeaser = {
   voted: boolean;
   /** Le joueur peut encore désigner (un Krampus démasqué ne le peut plus). */
   canVote: boolean;
+};
+
+/** Loupe collective : une Loupe pas jouée à temps, votée par tous les joueurs. */
+export type LoupeVoteView = {
+  /** Nombre de Loupes confiées au vote. */
+  count: number;
+  /** Le joueur peut voter (pas un Krampus démasqué). */
+  canVote: boolean;
+  /** Vote ouvert pour ce joueur : pas encore voté, avant la clôture. */
+  open: boolean;
+  /** Les deux joueurs désignés par ce joueur. */
+  mine: [string, string] | null;
+  votes: number;
+  total: number;
+  until: string | null;
+  targets: { id: string; name: string }[];
+  /** Après la clôture : joueurs examinés et ce que la Loupe a vu ; `null` avant. */
+  result: { names: string[]; found: boolean } | null;
+  closed: boolean;
 };

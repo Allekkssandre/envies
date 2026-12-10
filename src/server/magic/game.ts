@@ -50,6 +50,7 @@ import type {
   MagicView,
   NoteMark,
   RevealRow,
+  LoupeVoteView,
   TrialView,
 } from "@/lib/magic/types";
 import { siteUrl } from "@/lib/siteUrl";
@@ -73,10 +74,13 @@ import {
   type Flame,
 } from "@/lib/magic/flame";
 import { buildBackstage } from "@/lib/magic/backstage";
+import { loupeVoteTargets } from "@/lib/magic/loupeVote";
 import {
   blizzardMail,
   flameMail,
   trialReminderMail,
+  trialReportMail,
+  loupeResultMail,
   gazetteMail,
   openingMail,
   reminderMail,
@@ -809,7 +813,8 @@ export async function playTrialLoupe(
 ): Promise<TrialLoupeResult> {
   const db = getServiceDb();
   const game = await loadGame(db, santaId);
-  if (!game || !blizzardOpen(game)) return "closed";
+  // Une Loupe pas jouée avant la fin de l'épreuve passe au vote de tous (Loupe collective).
+  if (!game || !trialOpen(game)) return "closed";
   const roster = await loadRoster(db, santaId);
   const me = roster.find((r) => r.id === participantId);
   if (!me || !canVote(me)) return "closed";
@@ -879,7 +884,7 @@ async function trialView(
       state: "won",
       loupe: {
         done,
-        open: !done && blizzardOpen(game),
+        open: !done && trialOpen(game),
         targets: roster
           .filter((p) => p.id !== me.id && !p.out)
           .map((p) => ({ id: p.id, name: names.get(p.id)! })),
@@ -940,6 +945,253 @@ export async function sendTrialReminder(
     else console.error("trial reminder", p.id, result.error);
   }
   return { sent: sentTo.length, names: sentTo };
+}
+
+// ---------------------------------------------------------------------------
+// Bilan de l'épreuve et Loupe collective
+// ---------------------------------------------------------------------------
+
+/** L'épreuve est close, la semaine de blizzard continue, et le bilan n'est pas parti. */
+const trialReportDue = (game: Game, now = Date.now()) =>
+  !game.trial_report_at && !!game.trial_until && blizzardOpen(game, now) && !trialOpen(game, now);
+
+const loupeVoteOn = (game: Game) => !!game.trial_report_at && game.loupe_vote_count > 0;
+
+const loupeVoteOpen = (game: Game, now = Date.now()) =>
+  game.status === "playing" &&
+  loupeVoteOn(game) &&
+  !game.loupe_vote_closed_at &&
+  !!game.loupe_vote_until &&
+  now < new Date(game.loupe_vote_until).getTime();
+
+const loupeCloseDue = (game: Game, now = Date.now()) =>
+  loupeVoteOn(game) &&
+  !game.loupe_vote_closed_at &&
+  !!game.loupe_vote_until &&
+  now >= new Date(game.loupe_vote_until).getTime();
+
+type LoupeVoteStored = { targets: string[]; counts: Record<string, number>; found: boolean; votes: number };
+
+async function loadLoupeBallots(db: Db, santaId: string, roster: readonly Entry[]) {
+  const { data } = await db.from("magic_loupe_votes").select("voter, targets").eq("santa_id", santaId);
+  const voters = new Set(roster.filter(canVote).map((r) => r.id));
+  return (data ?? []).filter((b) => voters.has(b.voter));
+}
+
+export type TrialReport =
+  | {
+      sent: number;
+      recipients: number;
+      total: number;
+      done: number;
+      won: number;
+      lost: number;
+      krampusBoth: boolean;
+      snuffed: number;
+      lit: number;
+      allPlayed: boolean;
+      loupes: number;
+    }
+  | { skipped: string };
+
+/**
+ * À la clôture de l'épreuve : bilan à tous (tentatives, réussites, bougies, pouvoirs), une seule
+ * fois. Une Loupe pas encore jouée passe au vote de tous jusqu'à `loupe_vote_until`.
+ */
+export async function sendTrialReport(santaId: string, now = Date.now()): Promise<TrialReport> {
+  const db = getServiceDb();
+  const game = await loadGame(db, santaId);
+  if (!game || !game.trial_until || !blizzardOpen(game, now))
+    return { skipped: "pas de coup de blizzard en cours" };
+  if (trialOpen(game, now)) return { skipped: "épreuve encore ouverte" };
+  if (game.trial_report_at) return { skipped: "bilan déjà envoyé" };
+  const at = new Date(now).toISOString();
+  // Une épreuve commencée et pas finie est perdue.
+  const { error: lostError } = await db
+    .from("magic_trials")
+    .update({ finished_at: at, success: false })
+    .eq("santa_id", santaId)
+    .is("finished_at", null);
+  if (lostError) throw new Error(lostError.message);
+  const roster = await loadRoster(db, santaId);
+  const [{ data: trials }, atouts, flames, { data: santa }] = await Promise.all([
+    db.from("magic_trials").select("participant_id, success, secret").eq("santa_id", santaId),
+    loadAtouts(db, santaId),
+    loadFlames(db, santaId),
+    db.from("santas").select("title").eq("id", santaId).maybeSingle(),
+  ]);
+  if (!santa) return { skipped: "secret santa introuvable" };
+  const voters = roster.filter(canVote);
+  const voterIds = new Set(voters.map((v) => v.id));
+  const rows = (trials ?? []).filter((t) => voterIds.has(t.participant_id));
+  const won = rows.filter((t) => t.success).length;
+  const hidden = roster.filter((p) => p.role === "gr" && !p.out).map((p) => p.id);
+  const krampusWon = rows.filter((t) => t.success && hidden.includes(t.participant_id)).length;
+  // Pouvoirs : celui du rôle actuel de chaque joueur encore actif, et les Loupes de l'épreuve.
+  const unplayed = voters.filter(
+    (p) => !atouts.some((a) => a.participantId === p.id && currentRole(p, a.round)),
+  );
+  const trialLoupes = rows.filter(
+    (t) => t.success && trialReward(santaId, t.participant_id, t.secret).loupe === null,
+  ).length;
+  const loupes = unplayed.filter((p) => p.role === "pn").length + trialLoupes;
+  const voteUntil = game.loupe_vote_until ?? new Date(roundEnd(game, game.round + 1)).toISOString();
+  const { data: claimed, error } = await db
+    .from("magic_games")
+    .update({
+      trial_report_at: at,
+      loupe_vote_count: loupes,
+      ...(loupes > 0 ? { loupe_vote_until: voteUntil } : {}),
+    })
+    .eq("santa_id", santaId)
+    .is("trial_report_at", null)
+    .select("santa_id");
+  if (error) throw new Error(error.message);
+  if (!claimed?.length) return { skipped: "bilan déjà envoyé" };
+  const facts = {
+    done: rows.length,
+    total: voters.length,
+    won,
+    lost: rows.length - won,
+    krampusBoth: hidden.length > 0 && krampusWon >= hidden.length,
+    snuffed: flames.filter((f) => f.snuffed).length,
+    lit: flames.filter((f) => flameState(f) === "lit").length,
+    allPlayed: unplayed.length === 0 && trialLoupes === 0,
+    loupes,
+  };
+  const deadline = formatMoment(new Date(roundEnd(game, game.round + 1)).toISOString());
+  let sent = 0;
+  for (const p of roster) {
+    const result = await sendMail(
+      trialReportMail(p.email, p.firstName, {
+        ...facts,
+        voteUntil: loupes > 0 ? formatMoment(voteUntil) : null,
+        title: santa.title,
+        url: personalUrl(santaId, p),
+        deadline,
+        canVote: canVote(p),
+      }),
+    );
+    if (result.ok) sent++;
+    else console.error("trial report", p.id, result.error);
+  }
+  return { sent, recipients: roster.length, ...facts };
+}
+
+export type LoupeVoteResult = "ok" | "closed" | "used" | "invalid";
+
+/** Vote pour la Loupe collective : deux joueurs, une seule fois, sans retour. */
+export async function castLoupeVote(
+  santaId: string,
+  participantId: string,
+  targets: [string, string],
+): Promise<LoupeVoteResult> {
+  const db = getServiceDb();
+  const game = await loadGame(db, santaId);
+  if (!game || !loupeVoteOpen(game)) return "closed";
+  const roster = await loadRoster(db, santaId);
+  const me = roster.find((r) => r.id === participantId);
+  if (!me || !canVote(me)) return "closed";
+  const [a, b] = targets;
+  const valid = (id: string) => roster.some((r) => r.id === id && r.id !== me.id && canBeTargeted(r));
+  if (a === b || !valid(a) || !valid(b)) return "invalid";
+  const { error } = await db
+    .from("magic_loupe_votes")
+    .insert({ santa_id: santaId, voter: me.id, targets: [a, b] });
+  if (error?.code === "23505") return "used";
+  if (error) throw new Error(error.message);
+  // Tout le monde a voté : le vote se clôt tout de suite.
+  const ballots = await loadLoupeBallots(db, santaId, roster);
+  if (ballots.length >= roster.filter(canVote).length)
+    schedule(async () => void (await closeLoupeVote(santaId)));
+  return "ok";
+}
+
+export type LoupeCloseReport =
+  { sent: number; names: string[]; found: boolean; votes: number } | { skipped: string };
+
+/** Clôture de la Loupe collective (échéance passée ou tout le monde a voté), résultat à tous. */
+export async function closeLoupeVote(santaId: string, now = Date.now()): Promise<LoupeCloseReport> {
+  const db = getServiceDb();
+  const game = await loadGame(db, santaId);
+  if (!game || !loupeVoteOn(game)) return { skipped: "pas de Loupe collective" };
+  if (game.loupe_vote_closed_at) return { skipped: "vote déjà clos" };
+  const roster = await loadRoster(db, santaId);
+  const ballots = await loadLoupeBallots(db, santaId, roster);
+  const due =
+    (game.loupe_vote_until && now >= new Date(game.loupe_vote_until).getTime()) ||
+    ballots.length >= roster.filter(canVote).length;
+  if (!due) return { skipped: "vote en cours" };
+  const { data: claimed, error } = await db
+    .from("magic_games")
+    .update({ loupe_vote_closed_at: new Date(now).toISOString() })
+    .eq("santa_id", santaId)
+    .is("loupe_vote_closed_at", null)
+    .select("santa_id");
+  if (error) throw new Error(error.message);
+  if (!claimed?.length) return { skipped: "vote déjà clos" };
+  const { targets, counts } = loupeVoteTargets(ballots);
+  const round = game.blizzard_round ?? game.round + 1;
+  const alibis = new Set(
+    (await loadAtouts(db, santaId))
+      .filter((x) => x.kind === "alibi" && alibiWeeks(x.round).includes(round))
+      .map((x) => x.participantId),
+  );
+  const found = targets.length > 0 && loupeResult(roster, targets, alibis);
+  const stored: LoupeVoteStored = { targets, counts, found, votes: ballots.length };
+  const { error: saveError } = await db
+    .from("magic_games")
+    .update({ loupe_vote_result: stored as unknown as Json })
+    .eq("santa_id", santaId);
+  if (saveError) throw new Error(saveError.message);
+  const [{ data: santa }] = await Promise.all([
+    db.from("santas").select("title").eq("id", santaId).maybeSingle(),
+  ]);
+  const names = displayNames(roster);
+  const examined = targets.map((id) => names.get(id) ?? "?");
+  const deadline = formatMoment(new Date(roundEnd(game, round)).toISOString());
+  let sent = 0;
+  for (const p of roster) {
+    const result = await sendMail(
+      loupeResultMail(p.email, p.firstName, {
+        title: santa?.title ?? "Secret Santa",
+        url: personalUrl(santaId, p),
+        names: examined,
+        found,
+        deadline,
+      }),
+    );
+    if (result.ok) sent++;
+    else console.error("loupe result", p.id, result.error);
+  }
+  return { sent, names: examined, found, votes: ballots.length };
+}
+
+async function loupeVoteView(
+  db: Db,
+  game: Game,
+  roster: readonly Entry[],
+  me: Entry,
+  names: Map<string, string>,
+): Promise<LoupeVoteView | null> {
+  if (!loupeVoteOn(game)) return null;
+  const ballots = await loadLoupeBallots(db, game.santa_id, roster);
+  const mine = ballots.find((b) => b.voter === me.id);
+  const stored = game.loupe_vote_result as unknown as LoupeVoteStored | null;
+  return {
+    count: game.loupe_vote_count,
+    canVote: canVote(me),
+    open: !mine && canVote(me) && loupeVoteOpen(game),
+    mine: mine ? [names.get(mine.targets[0]!) ?? "?", names.get(mine.targets[1]!) ?? "?"] : null,
+    votes: ballots.length,
+    total: roster.filter(canVote).length,
+    until: game.loupe_vote_until,
+    targets: roster
+      .filter((p) => p.id !== me.id && canBeTargeted(p))
+      .map((p) => ({ id: p.id, name: names.get(p.id)! })),
+    result: stored ? { names: stored.targets.map((id) => names.get(id) ?? "?"), found: stored.found } : null,
+    closed: !!game.loupe_vote_closed_at,
+  };
 }
 
 export type AnnouncementReport = { sent: number; total: number } | { skipped: string };
@@ -1205,6 +1457,10 @@ export async function buildMagicView(
     };
   }
   const trial = await trialView(db, game, roster, me, names, flames);
+  const loupeVote = await loupeVoteView(db, game, roster, me, names);
+  // Échéances passées sans cron : le bilan et le résultat de la Loupe partent après la réponse.
+  if (trialReportDue(game)) schedule(async () => void (await sendTrialReport(santaId)));
+  if (loupeCloseDue(game)) schedule(async () => void (await closeLoupeVote(santaId)));
   return {
     title,
     status: game.status as MagicView["status"],
@@ -1253,6 +1509,7 @@ export async function buildMagicView(
         }
       : null,
     trial,
+    loupeVote,
     gazettes: (gazettes ?? []).map((g) => g.data as unknown as Gazette),
     points: {
       total: pointTotal(myLines),
@@ -1363,6 +1620,8 @@ export async function playAtout(
   const me = roster.find((r) => r.id === participantId);
   if (!me || (me.out && me.role === "gr")) return "closed";
   if (!ATOUTS[me.role].includes(input.kind)) return "invalid";
+  // Après le bilan de l'épreuve, une Loupe pas jouée est confiée au vote de tous.
+  if (input.kind === "loupe" && game.trial_report_at && game.loupe_vote_count > 0) return "closed";
   const atouts = await loadAtouts(db, santaId);
   if (atouts.some((a) => a.participantId === me.id && currentRole(me, a.round))) return "used";
 

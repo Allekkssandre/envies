@@ -169,7 +169,7 @@ des flocons (`magic_trials`, `src/lib/magic/trial.ts`, panneau `Trial.tsx`) :
   deux bougies allumées au hasard (`blizzardSnuff`, flammes marquées `snuffed`), chez des joueurs qui
   ne sont pas ces Krampus. Tout le monde voit le nombre de bougies soufflées, jamais par qui ;
 - l'épreuve se tente jusqu'à `magic_games.trial_until` (sinon jusqu'à la clôture) ; ensuite, les
-  avantages non obtenus sont perdus ;
+  avantages non obtenus sont perdus, sauf une Loupe pas jouée (voir Loupe collective) ;
 - annonce par mail à tous (`blizzardMail`, route `/api/cron/blizzard`, une seule date).
 
 Clôture d'une semaine de blizzard (`resolveBlizzard`) :
@@ -184,6 +184,29 @@ Clôture d'une semaine de blizzard (`resolveBlizzard`) :
   sinon les Krampus gagnent ;
 - la gazette raconte les deux démasquages, la perte du blizzard, la dette et les bougies ; les
   coulisses distinguent les bougies soufflées par le blizzard.
+
+### Bilan de l'épreuve et Loupe collective
+
+À `trial_until`, un bilan part à tous (`sendTrialReport`, `trialReportMail`, réservé par
+`magic_games.trial_report_at`) : tentatives sur le nombre de joueurs qui peuvent désigner,
+réussites, échecs (une épreuve commencée et pas finie compte comme perdue), réussite ou non des deux
+Krampus cachés (sans dire qui), bougies soufflées et bougies allumées, et si tous les pouvoirs ont
+été joués (sans dire lesquels).
+
+Une Loupe pas encore jouée à ce moment (atout de Père Noël, ou Loupe gagnée à l'épreuve) n'est plus
+jouable par son détenteur : elle passe au vote de tous (`magic_loupe_votes`) :
+
+- chaque joueur qui peut désigner choisit deux joueurs encore en jeu, pas lui-même, une seule
+  fois, sans retour ;
+- le vote ferme à `magic_games.loupe_vote_until`, ou dès que tout le monde a voté ;
+- la Loupe examine les plus désignés, ex aequo compris : tous ceux qui ont au moins autant de voix
+  que le deuxième (`loupeVoteTargets`). Un alibi en cours la rend aveugle, comme une Loupe normale ;
+- le résultat part à tous (`closeLoupeVote`, `loupeResultMail`) et reste sur la page
+  (`loupe_vote_result`).
+
+Déclenchement : la première page ouverte après l'échéance, le cron, ou les routes
+`/api/organisation/bilan-epreuve` et `/api/organisation/loupe`. Sans effet avant l'échéance ou
+après l'envoi.
 
 ## Points personnels et classement
 

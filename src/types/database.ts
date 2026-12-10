@@ -592,6 +592,27 @@ export type Database = {
         }
         Relationships: []
       }
+      magic_loupe_votes: {
+        Row: {
+          created_at: string
+          santa_id: string
+          targets: string[]
+          voter: string
+        }
+        Insert: {
+          created_at?: string
+          santa_id: string
+          targets: string[]
+          voter: string
+        }
+        Update: {
+          created_at?: string
+          santa_id?: string
+          targets?: string[]
+          voter?: string
+        }
+        Relationships: []
+      }
       magic_notes: {
         Row: {
           mark: "suspect" | "innocent"
@@ -632,6 +653,11 @@ export type Database = {
           trial_until: string | null
           version: number
           winner: "pn" | "gr" | null
+          loupe_vote_closed_at: string | null
+          loupe_vote_count: number
+          loupe_vote_result: Json | null
+          loupe_vote_until: string | null
+          trial_report_at: string | null
         }
         Insert: {
           announce_key_hash?: string | null
@@ -651,6 +677,11 @@ export type Database = {
           trial_until?: string | null
           version?: number
           winner?: "pn" | "gr" | null
+          loupe_vote_closed_at?: string | null
+          loupe_vote_count?: number
+          loupe_vote_result?: Json | null
+          loupe_vote_until?: string | null
+          trial_report_at?: string | null
         }
         Update: {
           announce_key_hash?: string | null
@@ -670,6 +701,11 @@ export type Database = {
           trial_until?: string | null
           version?: number
           winner?: "pn" | "gr" | null
+          loupe_vote_closed_at?: string | null
+          loupe_vote_count?: number
+          loupe_vote_result?: Json | null
+          loupe_vote_until?: string | null
+          trial_report_at?: string | null
         }
         Relationships: []
       }

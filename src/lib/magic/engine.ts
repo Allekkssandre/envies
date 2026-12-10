@@ -440,7 +440,7 @@ export function alibiWeeks(played: number): number[] {
  */
 export function loupeResult(
   players: readonly Player[],
-  targets: readonly [string, string],
+  targets: readonly string[],
   alibis: ReadonlySet<string>,
 ): boolean {
   return targets.some((id) => {

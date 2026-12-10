@@ -17,6 +17,7 @@ import {
   finishTrial,
   startTrial,
   playTrialLoupe,
+  castLoupeVote,
 } from "@/server/magic/game";
 import { TRIAL_LENGTH, TRIAL_PADS } from "@/lib/magic/trial";
 import { loadLutinContext } from "@/server/santa/db";
@@ -264,6 +265,22 @@ export async function trialLoupeMagic(token: string, targets: [string, string]):
     return ok(null);
   } catch (error) {
     logError("trialLoupeMagic", error);
+    return fail("INTERNAL", GENERIC_ERROR);
+  }
+}
+
+export async function loupeVoteMagic(token: string, targets: [string, string]): Promise<Result<null>> {
+  const parsed = trialLoupeInput.safeParse(targets);
+  const me = await player(token, "vote");
+  if (!me || !parsed.success) return fail("VALIDATION", GENERIC_ERROR);
+  try {
+    const result = await castLoupeVote(me.santaId, me.id, parsed.data);
+    if (result === "closed") return fail("CONFLICT", "Le vote de la Loupe est clos.");
+    if (result === "used") return fail("CONFLICT", "Vous avez déjà voté pour la Loupe.");
+    if (result === "invalid") return fail("VALIDATION", "Ce choix n'est plus possible. Rechargez la page.");
+    return ok(null);
+  } catch (error) {
+    logError("loupeVoteMagic", error);
     return fail("INTERNAL", GENERIC_ERROR);
   }
 }

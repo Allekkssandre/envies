@@ -219,6 +219,7 @@ une fois sur sa page, oui ou non, sans retour. Sans réponse à l'échéance, le
   cet instant (au hasard entre ex aequo) ; il ne peut plus la changer, ni jouer de pouvoir ;
 - non ou silence : rien ne change pour lui ;
 - dans les trois cas, un mail part à tous, avec le texte réglé en base pour ce choix.
+- le joueur visé ne reçoit pas le bilan de l'épreuve : son offre le remplace.
 
 Déclenchement : la première page ouverte après l'heure, ou la route
 `/api/organisation/main-tendue`. Sans effet avant l'heure ou une fois fait.

@@ -1065,8 +1065,11 @@ export async function sendTrialReport(santaId: string, now = Date.now()): Promis
     loupes,
   };
   const deadline = formatMoment(new Date(roundEnd(game, game.round + 1)).toISOString());
+  // Le joueur à qui la main est tendue reçoit son offre à la place du bilan.
+  const offered = redemptionConfig(game)?.participant;
+  const recipients = roster.filter((p) => p.id !== offered);
   let sent = 0;
-  for (const p of roster) {
+  for (const p of recipients) {
     const result = await sendMail(
       trialReportMail(p.email, p.firstName, {
         ...facts,
@@ -1080,7 +1083,7 @@ export async function sendTrialReport(santaId: string, now = Date.now()): Promis
     if (result.ok) sent++;
     else console.error("trial report", p.id, result.error);
   }
-  return { sent, recipients: roster.length, ...facts };
+  return { sent, recipients: recipients.length, ...facts };
 }
 
 export type LoupeVoteResult = "ok" | "closed" | "used" | "invalid";
@@ -1286,7 +1289,7 @@ export async function sendRedemptionOffer(santaId: string, now = Date.now()): Pr
       ...c.offer,
       title: santa?.title ?? "Secret Santa",
       url: personalUrl(santaId, p),
-      clue: { label: "Réponse avant le", text: formatMoment(c.until) },
+      clue: { label: "Réponse attendue avant", text: formatMoment(c.until) },
     }),
   );
   if (!result.ok) console.error("redemption offer", p.id, result.error);

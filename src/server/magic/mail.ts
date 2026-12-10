@@ -271,6 +271,30 @@ export function blizzardMail(
   });
 }
 
+/** Rappel de l'épreuve des flocons, aux joueurs qui ne l'ont pas encore tentée. */
+export function trialReminderMail(
+  to: string,
+  firstName: string,
+  c: { title: string; url: string | null; trialUntil: string },
+): Mail {
+  return layout({
+    to,
+    toName: firstName,
+    subject: "La Magie de Noël : l'épreuve des flocons ferme ce soir",
+    kicker: c.title,
+    heading: "L'épreuve des flocons ferme ce soir",
+    blocks: [
+      {
+        kind: "p",
+        text: `L'épreuve des flocons ferme le ${c.trialUntil}. Vous ne l'avez pas encore tentée : c'est votre dernière chance d'obtenir l'avantage que les lutins réservent à ceux qui la réussissent.`,
+      },
+      { kind: "p", text: "Une seule tentative, à faire d'une traite." },
+    ],
+    url: c.url,
+    cta: "Relever l'épreuve",
+  });
+}
+
 export function flameMail(to: string, firstName: string, c: { title: string; url: string | null }): Mail {
   return layout({
     to,

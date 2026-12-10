@@ -675,6 +675,7 @@ export type Database = {
       }
       magic_players: {
         Row: {
+          trial_prize: "loupe" | null
           out_role: "pn" | "gr" | null
           out_round: number | null
           participant_id: string
@@ -682,6 +683,7 @@ export type Database = {
           secret: string
         }
         Insert: {
+          trial_prize?: "loupe" | null
           out_role?: "pn" | "gr" | null
           out_round?: number | null
           participant_id: string
@@ -689,6 +691,7 @@ export type Database = {
           secret: string
         }
         Update: {
+          trial_prize?: "loupe" | null
           out_role?: "pn" | "gr" | null
           out_round?: number | null
           participant_id?: string

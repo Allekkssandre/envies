@@ -16,6 +16,7 @@ import {
   setNote,
   finishTrial,
   startTrial,
+  playTrialLoupe,
 } from "@/server/magic/game";
 import { TRIAL_LENGTH, TRIAL_PADS } from "@/lib/magic/trial";
 import { loadLutinContext } from "@/server/santa/db";
@@ -244,6 +245,25 @@ export async function finishTrialMagic(token: string, input: number[]): Promise<
     return ok({ won: result === "won" });
   } catch (error) {
     logError("finishTrialMagic", error);
+    return fail("INTERNAL", GENERIC_ERROR);
+  }
+}
+
+const trialLoupeInput = z.tuple([z.uuid(), z.uuid()]);
+
+/** Récompense spéciale de l'épreuve : jouer la Loupe gagnée. */
+export async function trialLoupeMagic(token: string, targets: [string, string]): Promise<Result<null>> {
+  const parsed = trialLoupeInput.safeParse(targets);
+  const me = await player(token, "epreuve");
+  if (!me || !parsed.success) return fail("VALIDATION", GENERIC_ERROR);
+  try {
+    const result = await playTrialLoupe(me.santaId, me.id, parsed.data);
+    if (result === "closed") return fail("CONFLICT", "La semaine est close.");
+    if (result === "used") return fail("CONFLICT", "Vous avez déjà joué cette Loupe.");
+    if (result === "invalid") return fail("VALIDATION", "Ce choix n'est plus possible. Rechargez la page.");
+    return ok(null);
+  } catch (error) {
+    logError("trialLoupeMagic", error);
     return fail("INTERNAL", GENERIC_ERROR);
   }
 }

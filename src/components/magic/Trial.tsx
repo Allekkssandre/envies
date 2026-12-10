@@ -4,9 +4,15 @@ import { Snowflake } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { TRIAL_LENGTH, TRIAL_PADS } from "@/lib/magic/trial";
-import { TRIAL_TEXT, snuffedCountText, trialClueText, trialUntilText } from "@/lib/magic/texts";
+import {
+  TRIAL_TEXT,
+  snuffedCountText,
+  trialClueText,
+  trialLoupeText,
+  trialUntilText,
+} from "@/lib/magic/texts";
 import type { MagicView } from "@/lib/magic/types";
-import { finishTrialMagic, startTrialMagic } from "@/server/actions/magic";
+import { finishTrialMagic, startTrialMagic, trialLoupeMagic } from "@/server/actions/magic";
 import { Panel, soft } from "./Extras";
 
 // Coup de blizzard : l'épreuve des flocons. Les flocons s'allument un à un, la suite s'allonge
@@ -42,6 +48,7 @@ export function TrialPanel({
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [pressed, setPressed] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
+  const [picked, setPicked] = useState<string[]>([]);
   const sequence = useRef<number[]>([]);
   const timers = useRef<number[]>([]);
 
@@ -104,6 +111,18 @@ export function TrialPanel({
     if (phase.level === TRIAL_LENGTH) return finish(input);
     show(phase.level + 1);
   };
+
+  const playLoupe = (targets: [string, string]) =>
+    startTransition(async () => {
+      try {
+        const result = await trialLoupeMagic(token, targets);
+        if (!result.ok) toast(result.error.message, { duration: 5000 });
+      } catch {
+        toast(NETWORK, { duration: 5000 });
+      }
+      setPicked([]);
+      await refresh();
+    });
 
   const playing = phase.kind !== "idle";
   const status =
@@ -170,6 +189,53 @@ export function TrialPanel({
     body = <p className={box}>{TRIAL_TEXT.interrupted}</p>;
   } else if (trial.state === "lost") {
     body = <p className={box}>{TRIAL_TEXT.lost}</p>;
+  } else if (trial.state === "won" && trial.loupe) {
+    const l = trial.loupe;
+    const toggle = (id: string) =>
+      setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < 2 ? [...p, id] : p));
+    const names = picked.map((id) => l.targets.find((t) => t.id === id)?.name ?? "?");
+    body = l.done ? (
+      <p className={box}>{trialLoupeText(l.done.names[0], l.done.names[1], l.done.found)}</p>
+    ) : !l.open ? (
+      <p className={box}>{TRIAL_TEXT.closed}</p>
+    ) : (
+      <>
+        <p className={box}>{TRIAL_TEXT.loupePick}</p>
+        <ul
+          aria-label="Deux joueurs à examiner"
+          className="m-0 grid list-none grid-cols-1 gap-2 p-0 min-[420px]:grid-cols-2 xl:grid-cols-3"
+        >
+          {l.targets.map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                className="mg-suspect w-full"
+                aria-pressed={picked.includes(t.id)}
+                disabled={pending}
+                onClick={() => toggle(t.id)}
+              >
+                <span className="min-w-0 flex-1 truncate">{t.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {picked.length === 2 ? (
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              className="mg-btn"
+              disabled={pending}
+              onClick={() => playLoupe([picked[0]!, picked[1]!])}
+            >
+              Examiner {names[0]} et {names[1]}
+            </button>
+            <button type="button" className="mg-btn-ghost" onClick={() => setPicked([])}>
+              Annuler
+            </button>
+          </div>
+        ) : null}
+      </>
+    );
   } else if (trial.state === "won" && trial.pact) {
     body = <p className={box}>{trial.pact === "done" ? TRIAL_TEXT.pactDone : TRIAL_TEXT.pactWaiting}</p>;
   } else if (trial.state === "won") {

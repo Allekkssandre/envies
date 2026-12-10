@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { blizzardMail, loupeResultMail, reminderMail, trialReportMail } = await import("./mail");
+const { blizzardMail, loupeResultMail, reminderMail, storyMail, trialReportMail } = await import("./mail");
 
 const base = {
   title: "Secret Santa",
@@ -128,5 +128,23 @@ describe("loupeResultMail", () => {
     });
     expect(mail.text).toContain("La Loupe a examiné Lou, Max et Zoé : elle n'a rien trouvé de suspect.");
     expect(mail.text).toContain("ex aequo");
+  });
+});
+
+describe("storyMail", () => {
+  it("reprend les textes réglés en base", () => {
+    const mail = storyMail("lou@exemple.fr", "Lou", {
+      title: "Secret Santa",
+      url: "https://exemple.fr/lutins/moi/abc/jeu",
+      subject: "Objet",
+      heading: "Titre",
+      paragraphs: ["Premier.", "Second."],
+      cta: "Voir la partie",
+      clue: { label: "Fin des désignations", text: "vendredi 11 décembre à 21:25" },
+    });
+    expect(mail.subject).toBe("Objet");
+    expect(mail.text).toContain("Premier.");
+    expect(mail.text).toContain("Fin des désignations : vendredi 11 décembre à 21:25");
+    expect(mail.html).toContain('href="https://exemple.fr/lutins/moi/abc/jeu"');
   });
 });

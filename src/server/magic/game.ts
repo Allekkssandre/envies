@@ -51,6 +51,7 @@ import type {
   NoteMark,
   RevealRow,
   LoupeVoteView,
+  RedemptionView,
   TrialView,
 } from "@/lib/magic/types";
 import { siteUrl } from "@/lib/siteUrl";
@@ -81,6 +82,7 @@ import {
   trialReminderMail,
   trialReportMail,
   loupeResultMail,
+  storyMail,
   gazetteMail,
   openingMail,
   reminderMail,
@@ -147,6 +149,8 @@ export type Entry = Person &
     tokenEnc: string | null;
     cert: string | null;
     outRound: number | null;
+    /** Rôle au démasquage (historique), même si le joueur a changé de camp depuis. */
+    outRole: Role | null;
     since: number | null;
     caught: number | null;
   };
@@ -178,6 +182,7 @@ async function loadRoster(db: Db, santaId: string): Promise<Entry[]> {
         cert: secret.cert ?? null,
         out: outRound !== null,
         outRound,
+        outRole: outRound !== null && (row.out_role === "pn" || row.out_role === "gr") ? row.out_role : null,
         since: secret.since ?? null,
         caught: secret.caught ?? null,
       },
@@ -1194,6 +1199,193 @@ async function loupeVoteView(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Main tendue : offre de l'organisation à un joueur démasqué (réglage en base)
+// ---------------------------------------------------------------------------
+
+type StoryText = { subject: string; heading: string; paragraphs: string[]; cta: string };
+
+type RedemptionConfig = {
+  participant: string;
+  offerAt: string;
+  until: string;
+  question: string;
+  yesLabel: string;
+  noLabel: string;
+  offer: StoryText;
+  /** Effets du oui : le joueur devient Père Noël ; sa voix est posée par les lutins. */
+  yes: { page: string; mail: StoryText };
+  no: { page: string; mail: StoryText };
+  silence: { page: string; mail: StoryText };
+};
+
+function redemptionConfig(game: Pick<Game, "redemption">): RedemptionConfig | null {
+  const c = game.redemption as unknown as RedemptionConfig | null;
+  return c && typeof c === "object" && typeof c.participant === "string" ? c : null;
+}
+
+const redemptionOfferDue = (game: Game, now = Date.now()) => {
+  const c = redemptionConfig(game);
+  return (
+    !!c &&
+    game.status === "playing" &&
+    !game.redemption_sent_at &&
+    now >= new Date(c.offerAt).getTime() &&
+    now < new Date(c.until).getTime()
+  );
+};
+
+const redemptionExpired = (game: Game, now = Date.now()) => {
+  const c = redemptionConfig(game);
+  return !!c && game.status === "playing" && !game.redemption_choice && now >= new Date(c.until).getTime();
+};
+
+/** Après un oui, le joueur ne désigne plus et ne joue pas de pouvoir : les lutins l'ont fait. */
+const redemptionLocked = (game: Game, participantId: string) =>
+  game.redemption_choice === "yes" && redemptionConfig(game)?.participant === participantId;
+
+function redemptionView(game: Game, participantId: string): RedemptionView | null {
+  const c = redemptionConfig(game);
+  if (!c || c.participant !== participantId) return null;
+  if (!game.redemption_sent_at && !game.redemption_choice) return null;
+  const choice = game.redemption_choice as "yes" | "no" | "silence" | null;
+  return {
+    state: choice ?? "offer",
+    until: c.until,
+    question: c.question,
+    yes: c.yesLabel,
+    no: c.noLabel,
+    outcome: choice ? c[choice].page : null,
+  };
+}
+
+export type RedemptionReport = { sent: number } | { skipped: string };
+
+/** Envoie l'offre au joueur visé, une fois, à `offerAt`. */
+export async function sendRedemptionOffer(santaId: string, now = Date.now()): Promise<RedemptionReport> {
+  const db = getServiceDb();
+  const game = await loadGame(db, santaId);
+  if (!game || !redemptionOfferDue(game, now)) return { skipped: "pas d'offre à envoyer" };
+  const c = redemptionConfig(game)!;
+  const { data: claimed, error } = await db
+    .from("magic_games")
+    .update({ redemption_sent_at: new Date(now).toISOString() })
+    .eq("santa_id", santaId)
+    .is("redemption_sent_at", null)
+    .select("santa_id");
+  if (error) throw new Error(error.message);
+  if (!claimed?.length) return { skipped: "offre déjà envoyée" };
+  const [roster, { data: santa }] = await Promise.all([
+    loadRoster(db, santaId),
+    db.from("santas").select("title").eq("id", santaId).maybeSingle(),
+  ]);
+  const p = roster.find((r) => r.id === c.participant);
+  if (!p) return { skipped: "joueur introuvable" };
+  const result = await sendMail(
+    storyMail(p.email, p.firstName, {
+      ...c.offer,
+      title: santa?.title ?? "Secret Santa",
+      url: personalUrl(santaId, p),
+      clue: { label: "Réponse avant le", text: formatMoment(c.until) },
+    }),
+  );
+  if (!result.ok) console.error("redemption offer", p.id, result.error);
+  return { sent: result.ok ? 1 : 0 };
+}
+
+export type RedemptionResult = "ok" | "closed" | "used";
+
+/** Réponse du joueur visé : une seule, sans retour. */
+export async function answerRedemption(
+  santaId: string,
+  participantId: string,
+  choice: "yes" | "no",
+): Promise<RedemptionResult> {
+  const db = getServiceDb();
+  const game = await loadGame(db, santaId);
+  const c = game ? redemptionConfig(game) : null;
+  if (!game || !c || c.participant !== participantId || game.status !== "playing") return "closed";
+  if (!game.redemption_sent_at || Date.now() >= new Date(c.until).getTime()) return "closed";
+  if (game.redemption_choice) return "used";
+  return (await decideRedemption(db, game, c, choice)) ? "ok" : "used";
+}
+
+/** Sans réponse à l'échéance : les lutins prennent le silence pour un refus. */
+export async function expireRedemption(santaId: string, now = Date.now()): Promise<RedemptionReport> {
+  const db = getServiceDb();
+  const game = await loadGame(db, santaId);
+  if (!game || !redemptionExpired(game, now)) return { skipped: "pas d'échéance passée" };
+  const done = await decideRedemption(db, game, redemptionConfig(game)!, "silence");
+  return done ? { sent: 1 } : { skipped: "déjà décidé" };
+}
+
+async function decideRedemption(
+  db: Db,
+  game: Game,
+  c: RedemptionConfig,
+  choice: "yes" | "no" | "silence",
+): Promise<boolean> {
+  const santaId = game.santa_id;
+  const { data: claimed, error } = await db
+    .from("magic_games")
+    .update({ redemption_choice: choice, redemption_decided_at: new Date().toISOString() })
+    .eq("santa_id", santaId)
+    .is("redemption_choice", null)
+    .select("santa_id");
+  if (error) throw new Error(error.message);
+  if (!claimed?.length) return false;
+  const roster = await loadRoster(db, santaId);
+  const me = roster.find((r) => r.id === c.participant);
+  const round = game.round + 1;
+  if (choice === "yes" && me) {
+    // Père Noël à partir de cette semaine ; il reste démasqué (on ne peut plus le désigner).
+    const secret: Secret = {
+      role: "pn",
+      ...(me.cert ? { cert: me.cert } : {}),
+      since: round,
+      ...(me.caught !== null ? { caught: me.caught } : {}),
+    };
+    const { error: roleError } = await db
+      .from("magic_players")
+      .update({ secret: encryptSecret(scope(santaId, me.id), secret) })
+      .eq("santa_id", santaId)
+      .eq("participant_id", me.id);
+    if (roleError) throw new Error(roleError.message);
+    // Sa voix : le Krampus caché le moins désigné à cet instant (au hasard entre ex aequo).
+    const hidden = roster.filter((p) => p.role === "gr" && !p.out && p.id !== me.id);
+    const { data: votes } = await db
+      .from("magic_votes")
+      .select("voter, target")
+      .eq("santa_id", santaId)
+      .eq("round", round);
+    const count = (id: string) => (votes ?? []).filter((v) => v.target === id && v.voter !== me.id).length;
+    const least = Math.min(...hidden.map((p) => count(p.id)));
+    const pool = hidden.filter((p) => count(p.id) === least);
+    const target = pool.length ? pool[randomInt(pool.length)]! : null;
+    if (target) {
+      const { error: voteError } = await db
+        .from("magic_votes")
+        .upsert({ santa_id: santaId, round, voter: me.id, target: target.id });
+      if (voteError) throw new Error(voteError.message);
+    }
+  }
+  const { data: santa } = await db.from("santas").select("title").eq("id", santaId).maybeSingle();
+  const deadline = formatMoment(new Date(roundEnd(game, round)).toISOString());
+  const mail = c[choice].mail;
+  for (const p of roster) {
+    const result = await sendMail(
+      storyMail(p.email, p.firstName, {
+        ...mail,
+        title: santa?.title ?? "Secret Santa",
+        url: personalUrl(santaId, p),
+        clue: { label: "Fin des désignations", text: deadline },
+      }),
+    );
+    if (!result.ok) console.error("redemption mail", p.id, result.error);
+  }
+  return true;
+}
+
 export type AnnouncementReport = { sent: number; total: number } | { skipped: string };
 
 /** Annonce du coup de blizzard à chaque participant, avec son lien personnel vers le jeu. */
@@ -1446,7 +1638,7 @@ export async function buildMagicView(
   let atout: AtoutView;
   if (mine) {
     atout = { state: "used", ...played(mine), ...before };
-  } else if (!playing || (me.out && me.role === "gr")) {
+  } else if (!playing || (me.out && me.role === "gr") || redemptionLocked(game, me.id)) {
     atout = { state: "locked", ...before };
   } else {
     atout = {
@@ -1458,6 +1650,9 @@ export async function buildMagicView(
   }
   const trial = await trialView(db, game, roster, me, names, flames);
   const loupeVote = await loupeVoteView(db, game, roster, me, names);
+  const redemption = redemptionView(game, me.id);
+  if (redemptionOfferDue(game)) schedule(async () => void (await sendRedemptionOffer(santaId)));
+  if (redemptionExpired(game)) schedule(async () => void (await expireRedemption(santaId)));
   // Échéances passées sans cron : le bilan et le résultat de la Loupe partent après la réponse.
   if (trialReportDue(game)) schedule(async () => void (await sendTrialReport(santaId)));
   if (loupeCloseDue(game)) schedule(async () => void (await closeLoupeVote(santaId)));
@@ -1489,13 +1684,13 @@ export async function buildMagicView(
       id: r.id,
       name: names.get(r.id)!,
       me: r.id === me.id,
-      out: r.out ? r.role : null,
+      out: r.out ? (r.outRole ?? r.role) : null,
       outRound: r.outRound,
     })),
     vote: {
       mine: current.find((v) => v.voter === me.id)?.target ?? null,
       voters: current.length,
-      open: playing && canVote(me),
+      open: playing && canVote(me) && !redemptionLocked(game, me.id),
     },
     atout,
     notes: Object.fromEntries((notes ?? []).map((n) => [n.target, n.mark as NoteMark])),
@@ -1510,6 +1705,7 @@ export async function buildMagicView(
       : null,
     trial,
     loupeVote,
+    redemption,
     gazettes: (gazettes ?? []).map((g) => g.data as unknown as Gazette),
     points: {
       total: pointTotal(myLines),
@@ -1581,6 +1777,7 @@ export async function castVote(
   const roster = await loadRoster(db, santaId);
   const me = roster.find((r) => r.id === participantId);
   if (!me || !canVote(me)) return "closed";
+  if (redemptionLocked(game, me.id)) return "closed";
   const round = game.round + 1;
   if (targetId === null) {
     const { error } = await db
@@ -1620,6 +1817,7 @@ export async function playAtout(
   const me = roster.find((r) => r.id === participantId);
   if (!me || (me.out && me.role === "gr")) return "closed";
   if (!ATOUTS[me.role].includes(input.kind)) return "invalid";
+  if (redemptionLocked(game, me.id)) return "closed";
   // Après le bilan de l'épreuve, une Loupe pas jouée est confiée au vote de tous.
   if (input.kind === "loupe" && game.trial_report_at && game.loupe_vote_count > 0) return "closed";
   const atouts = await loadAtouts(db, santaId);

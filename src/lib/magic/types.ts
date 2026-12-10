@@ -168,6 +168,8 @@ export type MagicView = {
   trial: TrialView | null;
   /** Loupe collective, après le bilan de l'épreuve ; `null` sans Loupe à voter. */
   loupeVote: LoupeVoteView | null;
+  /** Main tendue, seulement pour le joueur visé ; `null` sinon. */
+  redemption: RedemptionView | null;
   gazettes: Gazette[];
   /**
    * Points personnels connus du joueur. Pour un Père Noël, le flair sur un joueur dont le rôle
@@ -223,4 +225,15 @@ export type LoupeVoteView = {
   /** Après la clôture : joueurs examinés et ce que la Loupe a vu ; `null` avant. */
   result: { names: string[]; found: boolean } | null;
   closed: boolean;
+};
+
+/** Main tendue : une offre faite à un seul joueur, oui ou non, une fois. Textes réglés en base. */
+export type RedemptionView = {
+  state: "offer" | "yes" | "no" | "silence";
+  until: string;
+  question: string;
+  yes: string;
+  no: string;
+  /** Après la réponse : ce que dit la page. */
+  outcome: string | null;
 };

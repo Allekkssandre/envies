@@ -1289,7 +1289,7 @@ export async function sendRedemptionOffer(santaId: string, now = Date.now()): Pr
       ...c.offer,
       title: santa?.title ?? "Secret Santa",
       url: personalUrl(santaId, p),
-      clue: { label: "Réponse avant le", text: formatMoment(c.until) },
+      clue: { label: "Réponse attendue avant", text: formatMoment(c.until) },
     }),
   );
   if (!result.ok) console.error("redemption offer", p.id, result.error);

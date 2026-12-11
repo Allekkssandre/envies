@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Check, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CERT_ROUND, ROUNDS } from "@/lib/magic/engine";
 import {
@@ -24,6 +24,7 @@ import { FLAME_STATE_LABEL } from "@/lib/magic/backstage";
 import { AtoutPanel, FlamePanel, NotebookPanel } from "./Extras";
 import { LoupeVotePanel } from "./LoupeVote";
 import { RedemptionPanel } from "./Redemption";
+import { RevealFilm } from "./RevealFilm";
 import { TrialPanel } from "./Trial";
 import { Flourish, Garland, HollyPin } from "./Decor";
 import { GazetteCard } from "./GazetteCard";
@@ -35,6 +36,8 @@ const NETWORK = "Pas enregistré. Vérifiez la connexion.";
 const POLL_MS = 20_000;
 
 /** La Magie de Noël, vue d'un joueur : Magie, rôle, suspect de la semaine, gazettes. */
+const noopSubscribe = () => () => {};
+
 export function MagicGame({ token, initial }: { token: string; initial: MagicView }) {
   const [view, setView] = useState(initial);
   const [pending, startTransition] = useTransition();
@@ -81,8 +84,37 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
 
   const [latest, ...older] = view.gazettes;
 
+  // Le film de la révélation : joué une fois par appareil, à rejouer depuis le classement.
+  const filmKey = `mg-film:${token.slice(0, 12)}`;
+  const seen = useSyncExternalStore(
+    noopSubscribe,
+    () => {
+      try {
+        return window.localStorage.getItem(filmKey) === "1";
+      } catch {
+        return false;
+      }
+    },
+    () => true,
+  );
+  const [replay, setReplay] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const revealed = view.status === "revealed" && Boolean(view.reveal);
+  const film = replay || (revealed && !seen && !closed);
+  const setFilm = (open: boolean) => setReplay(open);
+  const closeFilm = useCallback(() => {
+    try {
+      window.localStorage.setItem(filmKey, "1");
+    } catch {
+      // Sans stockage, le film rejouera à la prochaine visite.
+    }
+    setClosed(true);
+    setReplay(false);
+  }, [filmKey]);
+
   return (
     <div className="relative flex flex-col gap-8 sm:gap-10">
+      {film ? <RevealFilm view={view} onClose={closeFilm} /> : null}
       <header className="flex flex-col gap-3">
         <Link href={`/lutins/moi/${token}`} className="mg-btn-ghost -ml-3 self-start no-underline">
           <ArrowLeft aria-hidden="true" size={18} strokeWidth={1.7} />
@@ -117,6 +149,11 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
         </div>
 
         <div className="flex flex-col gap-10">
+          {revealed ? (
+            <button type="button" className="mg-btn self-start" onClick={() => setFilm(true)}>
+              Revoir le film de la révélation
+            </button>
+          ) : null}
           {view.reveal ? <Reveal view={view} /> : null}
           {view.backstage ? <Backstage backstage={view.backstage} /> : null}
           <RedemptionPanel view={view} token={token} refresh={refresh} />

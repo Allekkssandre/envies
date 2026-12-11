@@ -839,3 +839,270 @@ li:nth-child(3n + 3) > .mg-suspect .mg-avatar {
   border-color: transparent;
   background: linear-gradient(180deg, #c98a52, #8a5328);
 }
+
+/* Le film de la révélation */
+.mg-film {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--mg-ink);
+  background: var(--mg-night);
+}
+.mg-film-bg {
+  position: absolute;
+  inset: -4%;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(232, 193, 112, 0.18), transparent 60%),
+    linear-gradient(180deg, rgba(11, 19, 34, 0.55), rgba(11, 19, 34, 0.92)),
+    url("/textures/bokeh-hero.jpg") center / cover;
+  animation: mg-film-zoom 40s linear infinite alternate;
+  transition: filter 1.2s ease;
+}
+.mg-film[data-tone="storm"] .mg-film-bg {
+  filter: saturate(0.3) brightness(0.55) hue-rotate(180deg);
+}
+.mg-film[data-tone="dark"] .mg-film-bg {
+  filter: saturate(0.6) brightness(0.4) hue-rotate(90deg);
+}
+.mg-film[data-tone="gold"] .mg-film-bg {
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(247, 231, 193, 0.35), transparent 65%),
+    linear-gradient(180deg, rgba(11, 19, 34, 0.35), rgba(11, 19, 34, 0.85)),
+    url("/textures/sky-golden.jpg") center / cover;
+}
+.mg-film-snow span {
+  position: absolute;
+  top: -12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+  animation-name: mg-film-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.mg-film-stage {
+  position: relative;
+  width: min(92vw, 760px);
+  text-align: center;
+}
+.mg-film-shot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  animation: mg-film-in 900ms ease both;
+}
+.mg-film-kicker {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--mg-gold);
+}
+.mg-film-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(48px, 11vw, 96px);
+  line-height: 1;
+  color: var(--mg-gold-hi);
+  text-shadow: 0 0 40px rgba(232, 193, 112, 0.45);
+}
+.mg-film-title em {
+  font-weight: 300;
+}
+.mg-film-line {
+  margin: 0;
+  font-size: clamp(19px, 4.6vw, 26px);
+  line-height: 1.4;
+  color: var(--mg-ink);
+  opacity: 0;
+  animation: mg-film-up 1100ms ease forwards;
+}
+.mg-film-big {
+  font-family: var(--font-serif);
+  font-size: clamp(32px, 8vw, 58px);
+  line-height: 1.1;
+  color: var(--mg-gold-hi);
+}
+.mg-film-count {
+  font-family: var(--font-serif);
+  font-size: clamp(96px, 26vw, 180px);
+  line-height: 1;
+  color: var(--mg-gold-hi);
+  text-shadow: 0 0 60px rgba(232, 193, 112, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+.mg-film-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+.mg-film-card {
+  display: flex;
+  min-width: 220px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 26px 30px;
+  border: 1px solid var(--mg-line);
+  border-radius: 20px;
+  background: rgba(20, 33, 58, 0.72);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  animation: mg-film-card 1200ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.mg-film-card-name {
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 7vw, 40px);
+}
+.mg-film-card-role {
+  font-size: 14px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  opacity: 0;
+  animation: mg-film-up 900ms ease forwards;
+}
+.mg-film-card[data-role="gr"] .mg-film-card-role {
+  color: #7fd3a6;
+}
+.mg-film-card[data-role="pn"] .mg-film-card-role {
+  color: #f0a397;
+}
+.mg-film-card[data-role="gr"] {
+  animation-name: mg-film-card, mg-film-glow-gr;
+  animation-duration: 1200ms, 2400ms;
+}
+.mg-film-podium {
+  display: flex;
+  width: min(100%, 520px);
+  flex-direction: column-reverse;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mg-film-podium li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border: 1px solid var(--mg-line);
+  border-radius: 16px;
+  background: rgba(11, 19, 34, 0.55);
+  backdrop-filter: blur(8px);
+  text-align: left;
+}
+.mg-film-rank {
+  font-family: var(--font-serif);
+  font-size: 30px;
+  color: var(--mg-gold);
+}
+.mg-film-points {
+  margin-left: auto;
+  color: var(--mg-gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+.mg-film-cta {
+  margin-top: 18px;
+  opacity: 0;
+  animation: mg-film-up 900ms ease 1800ms forwards;
+}
+.mg-film-skip {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--mg-line);
+  border-radius: 999px;
+  background: rgba(11, 19, 34, 0.5);
+  color: var(--mg-soft);
+  font-size: 14px;
+  cursor: pointer;
+}
+.mg-film-skip:focus-visible,
+.mg-film-cta:focus-visible {
+  outline: 2px solid var(--mg-gold-hi);
+  outline-offset: 3px;
+}
+.mg-film-progress {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  transform: translateX(-50%);
+}
+.mg-film-progress span {
+  width: 18px;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+  transition: background 600ms ease;
+}
+.mg-film-progress span[data-done] {
+  background: var(--mg-gold);
+}
+@keyframes mg-film-fall {
+  to {
+    transform: translate(var(--drift, 0), 110vh);
+  }
+}
+@keyframes mg-film-zoom {
+  to {
+    transform: scale(1.08);
+  }
+}
+@keyframes mg-film-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+    filter: blur(6px);
+  }
+}
+@keyframes mg-film-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mg-film-card {
+  from {
+    opacity: 0;
+    transform: perspective(800px) rotateY(80deg) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mg-film-glow-gr {
+  50% {
+    box-shadow: 0 0 50px rgba(127, 211, 166, 0.45);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-film-bg,
+  .mg-film-snow span {
+    animation: none;
+  }
+  .mg-film-snow {
+    display: none;
+  }
+  .mg-film-shot,
+  .mg-film-line,
+  .mg-film-card,
+  .mg-film-card-role,
+  .mg-film-cta {
+    animation-duration: 1ms;
+  }
+}

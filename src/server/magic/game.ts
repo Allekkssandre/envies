@@ -595,7 +595,12 @@ export async function advanceMagic(santaId: string, now = Date.now()): Promise<v
       if (!game) return;
       if (game.status === "waiting" && now >= new Date(game.starts_at).getTime()) {
         await commit(db, game, { game: { status: "playing" } });
-      } else if (game.status === "playing" && now >= roundEnd(game, game.round + 1)) {
+      } else if (
+        game.status === "playing" &&
+        now >= roundEnd(game, game.round + 1) &&
+        // Retenue : la dernière semaine reste close sans être résolue, jusqu'à la révélation.
+        !(game.final_hold && game.round + 1 >= ROUNDS)
+      ) {
         await resolveNext(db, game);
         changed = true;
       } else break;
@@ -1782,6 +1787,7 @@ export async function castVote(
   if (!me || !canVote(me)) return "closed";
   if (redemptionLocked(game, me.id)) return "closed";
   const round = game.round + 1;
+  if (Date.now() >= roundEnd(game, round)) return "closed";
   if (targetId === null) {
     const { error } = await db
       .from("magic_votes")

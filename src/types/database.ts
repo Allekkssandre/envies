@@ -639,6 +639,7 @@ export type Database = {
           announce_key_hash: string | null
           announced_at: string | null
           created_at: string
+          final_hold: boolean
           magic: number
           reveal: Json | null
           reveal_mailed_at: string | null
@@ -667,6 +668,7 @@ export type Database = {
           announce_key_hash?: string | null
           announced_at?: string | null
           created_at?: string
+          final_hold?: boolean
           magic: number
           reveal?: Json | null
           reveal_mailed_at?: string | null
@@ -695,6 +697,7 @@ export type Database = {
           announce_key_hash?: string | null
           announced_at?: string | null
           created_at?: string
+          final_hold?: boolean
           magic?: number
           reveal?: Json | null
           reveal_mailed_at?: string | null

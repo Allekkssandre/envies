@@ -188,6 +188,29 @@ export function revealMail(
   });
 }
 
+/** Révélation avec un film : le mail ne dit rien du résultat, il invite à voir le film sur la page. */
+export function revealFilmMail(
+  to: string,
+  firstName: string,
+  c: { title: string; url: string | null },
+): Mail {
+  return layout({
+    to,
+    toName: firstName,
+    subject: "La Magie de Noël : le résultat",
+    kicker: c.title,
+    heading: "Le dernier chapitre",
+    blocks: [
+      {
+        kind: "p",
+        text: "La partie est terminée. Les lutins ont préparé un petit film pour vous révéler le résultat. Découvrez-le sur votre page.",
+      },
+    ],
+    url: c.url,
+    cta: "Découvrir le résultat",
+  });
+}
+
 /** Une flamme vient d'être confiée au joueur, par quelqu'un qu'il ne connaît pas. */
 /**
  * Rappel avant la clôture d'une semaine. `renewed` : le lien personnel vient d'être renouvelé,

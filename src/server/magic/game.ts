@@ -86,8 +86,10 @@ import {
   gazetteMail,
   openingMail,
   reminderMail,
+  revealFilmMail,
   revealMail,
 } from "./mail";
+import { hasRevealFilm } from "./film";
 import {
   blowClue,
   decodeSequence,
@@ -1543,7 +1545,8 @@ export async function sendPendingMails(santaId: string): Promise<void> {
   if (latest) {
     const gazette = latest.data as unknown as Gazette;
     const game = await loadGame(db, santaId);
-    if (game) {
+    // Avec un film de révélation, la gazette finale ne part pas : le résultat se découvre dans le film.
+    if (game && !(gazette.end && (await hasRevealFilm(santaId)))) {
       await mailEveryone(db, santaId, (p, url, title) =>
         gazette.round === 0
           ? openingMail(p.email, p.firstName, { title, url, startsAt: game.starts_at, gazette })
@@ -1565,7 +1568,9 @@ export async function sendPendingMails(santaId: string): Promise<void> {
     .is("reveal_mailed_at", null)
     .select("winner, reveal, magic, round")
     .maybeSingle();
-  if (reveal) {
+  if (reveal && (await hasRevealFilm(santaId))) {
+    await mailEveryone(db, santaId, (p, url, title) => revealFilmMail(p.email, p.firstName, { title, url }));
+  } else if (reveal) {
     const { data: miracleRow } = await db
       .from("magic_rounds")
       .select("data")

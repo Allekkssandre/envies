@@ -1,4 +1,5 @@
 import "server-only";
+import type { Role } from "@/lib/magic/engine";
 import {
   RECRUITED_TEXT,
   RETURNED_TEXT,
@@ -144,7 +145,54 @@ export function revealMail(
   c: {
     title: string;
     url: string | null;
+    winner: Role | null;
+    podium?: { name: string; points: number }[];
+    /** Le Miracle de Noël : bougies allumées et Magie rallumée. */
+    miracle?: { lit: number; magic: number } | null;
   },
+): Mail {
+  const podium = c.podium ?? [];
+  const pts = (n: number) => (Math.abs(n) > 1 ? `${n} points` : `${n} point`);
+  return layout({
+    to,
+    toName: firstName,
+    subject: "La Magie de Noël : les rôles sont révélés",
+    kicker: c.title,
+    heading: "Les masques tombent",
+    blocks: [
+      ...(c.miracle
+        ? [
+            {
+              kind: "clue" as const,
+              label: "Le Miracle de Noël",
+              text: `La Magie de Noël s'était éteinte. Mais ${c.miracle.lit > 1 ? `${c.miracle.lit} bougies brûlaient encore` : "une bougie brûlait encore"}, et elles l'ont rallumée à ${c.miracle.magic}.`,
+            },
+          ]
+        : []),
+      {
+        kind: "p",
+        text: `${c.winner ? `La partie est terminée, et la victoire revient aux ${c.winner === "pn" ? "Pères Noël" : "Krampus"}. ` : "La partie est terminée. "}Tous les rôles sont maintenant dévoilés : venez découvrir qui était Krampus, le classement général et les coulisses de la partie.`,
+      },
+      ...(podium.length
+        ? [
+            {
+              kind: "clue" as const,
+              label: "Le podium",
+              text: podium.map((r, i) => `${i + 1}. ${r.name}, ${pts(r.points)}`).join(" · "),
+            },
+          ]
+        : []),
+    ],
+    url: c.url,
+    cta: "Voir les rôles",
+  });
+}
+
+/** Révélation avec un film : le mail ne dit rien du résultat, il invite à voir le film sur la page. */
+export function revealFilmMail(
+  to: string,
+  firstName: string,
+  c: { title: string; url: string | null },
 ): Mail {
   return layout({
     to,

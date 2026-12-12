@@ -8,3 +8,14 @@ export async function revealFilmUrl(santaId: string): Promise<string | null> {
     .createSignedUrl(`${santaId}.mp4`, 6 * 60 * 60);
   return error || !data ? null : data.signedUrl;
 }
+
+/** Un film existe pour cette partie : le mail de révélation invite alors à le voir. */
+export async function hasRevealFilm(santaId: string): Promise<boolean> {
+  const name = `${santaId}.mp4`;
+  try {
+    const { data, error } = await getServiceDb().storage.from("films").list("", { search: name, limit: 1 });
+    return !error && (data ?? []).some((o) => o.name === name);
+  } catch {
+    return false;
+  }
+}

@@ -86,8 +86,10 @@ import {
   gazetteMail,
   openingMail,
   reminderMail,
+  revealFilmMail,
   revealMail,
 } from "./mail";
+import { hasRevealFilm } from "./film";
 import {
   blowClue,
   decodeSequence,
@@ -605,12 +607,7 @@ export async function advanceMagic(santaId: string, now = Date.now()): Promise<v
         changed = true;
       } else break;
     }
-    if (changed) {
-      // Partie finie : révélation tout de suite, avec le film, sans attendre l'organisation.
-      const after = await loadGame(db, santaId);
-      if (after?.status === "over") await revealMagic(santaId);
-      schedule(() => sendPendingMails(santaId));
-    }
+    if (changed) schedule(() => sendPendingMails(santaId));
   } catch (error) {
     console.error("advanceMagic", error instanceof Error ? error.message : error);
   }
@@ -1548,8 +1545,8 @@ export async function sendPendingMails(santaId: string): Promise<void> {
   if (latest) {
     const gazette = latest.data as unknown as Gazette;
     const game = await loadGame(db, santaId);
-    // La gazette finale ne part pas : le résultat se découvre dans le film de la révélation.
-    if (game && !gazette.end) {
+    // Avec un film de révélation, la gazette finale ne part pas : le résultat se découvre dans le film.
+    if (game && !(gazette.end && (await hasRevealFilm(santaId)))) {
       await mailEveryone(db, santaId, (p, url, title) =>
         gazette.round === 0
           ? openingMail(p.email, p.firstName, { title, url, startsAt: game.starts_at, gazette })
@@ -1569,11 +1566,30 @@ export async function sendPendingMails(santaId: string): Promise<void> {
     .eq("santa_id", santaId)
     .eq("status", "revealed")
     .is("reveal_mailed_at", null)
-    .select("santa_id")
+    .select("winner, reveal, magic, round")
     .maybeSingle();
-  if (reveal) {
-    // Le résultat se découvre dans le film de la page : le mail n'en dit rien.
-    await mailEveryone(db, santaId, (p, url, title) => revealMail(p.email, p.firstName, { title, url }));
+  if (reveal && (await hasRevealFilm(santaId))) {
+    await mailEveryone(db, santaId, (p, url, title) => revealFilmMail(p.email, p.firstName, { title, url }));
+  } else if (reveal) {
+    const { data: miracleRow } = await db
+      .from("magic_rounds")
+      .select("data")
+      .eq("santa_id", santaId)
+      .eq("round", reveal.round + 1)
+      .maybeSingle();
+    const miracleGazette = miracleRow?.data as unknown as Gazette | undefined;
+    const miracle =
+      miracleGazette?.end === "miracle"
+        ? { lit: miracleGazette.flames?.lit ?? 0, magic: reveal.magic }
+        : null;
+    const rows = Array.isArray(reveal.reveal) ? (reveal.reveal as unknown as RevealRow[]) : [];
+    const podium = rows
+      .filter((r) => typeof r.points === "number")
+      .slice(0, 3)
+      .map((r) => ({ name: r.name, points: r.points! }));
+    await mailEveryone(db, santaId, (p, url, title) =>
+      revealMail(p.email, p.firstName, { title, url, winner: reveal.winner as Role | null, podium, miracle }),
+    );
   }
 }
 

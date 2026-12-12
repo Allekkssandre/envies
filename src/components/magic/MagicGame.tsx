@@ -481,8 +481,13 @@ function Reveal({ view }: { view: MagicView }) {
   // Parties révélées avant les points personnels : on retombe sur le flair.
   const score = (r: (typeof rows)[number]) => r.points ?? r.flair;
   const withPoints = rows.some((r) => typeof r.points === "number");
-  // Ex aequo : même rang (lignes déjà triées par score décroissant).
-  const ranks = rows.map((r) => 1 + rows.findIndex((x) => score(x) === score(r)));
+  // Un classement par camp : les points des deux camps ne se comparent pas.
+  const camps = withPoints
+    ? ([
+        ["pn", "Les Pères Noël"],
+        ["gr", "Les Krampus"],
+      ] as const)
+    : ([[null, null]] as const);
   return (
     <section
       aria-label="Classement général"
@@ -499,41 +504,54 @@ function Reveal({ view }: { view: MagicView }) {
       </div>
       <p className="m-0 text-[15px] text-[var(--mg-soft)]">
         {withPoints
-          ? "Voici le vrai rôle de chacun, et le classement général des points personnels : flair et démasquages pour les Pères Noël, camouflage et manigances pour les Krampus."
+          ? "Voici le vrai rôle de chacun, et un classement par camp. Pères Noël : flair et démasquages. Krampus : camouflage, manigances et ruses."
           : "Voici le vrai rôle de chacun. Le flair compte les fois où chacun a désigné un Krampus qui n'avait pas encore été démasqué."}
       </p>
-      <ol className="m-0 flex list-none flex-col p-0 text-[15px]">
-        {rows.map((r, i) => {
-          const rank = ranks[i]!;
-          const detail = r.detail ? pointDetailText(r.detail) : "";
-          return (
-            <li key={r.name} className="flex items-center gap-3 border-t border-[var(--mg-line)] py-3">
-              <span className="mg-rank shrink-0" data-top={rank <= 3 && score(r) > 0 ? rank : undefined}>
-                {rank}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{r.name}</span>
-                  <RoleBadge role={r.role} />
-                </span>
-                {detail || r.outRound ? (
-                  <span className="text-[13px] text-[var(--mg-faint)]">
-                    {[detail, r.outRound ? `rôle révélé en semaine ${r.outRound}` : ""]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                ) : null}
-              </span>
-              <span className="shrink-0 text-right tabular-nums">
-                <span className="text-[20px] text-[var(--mg-gold-hi)]">{score(r)}</span>
-                <span className="block text-[11px] tracking-[0.14em] text-[var(--mg-faint)] uppercase">
-                  {withPoints ? "points" : "flair"}
-                </span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+      {camps.map(([role, title]) => {
+        const list = role ? rows.filter((r) => r.role === role) : rows;
+        // Ex aequo : même rang (lignes déjà triées par score décroissant).
+        const ranks = list.map((r) => 1 + list.findIndex((x) => score(x) === score(r)));
+        return (
+          <div key={role ?? "all"} className="flex flex-col gap-1">
+            {title ? <h3 className="mg-kicker m-0 pt-2">{title}</h3> : null}
+            <ol className="m-0 flex list-none flex-col p-0 text-[15px]">
+              {list.map((r, i) => {
+                const rank = ranks[i]!;
+                const detail = r.detail ? pointDetailText(r.detail) : "";
+                return (
+                  <li key={r.name} className="flex items-center gap-3 border-t border-[var(--mg-line)] py-3">
+                    <span
+                      className="mg-rank shrink-0"
+                      data-top={rank <= 3 && score(r) > 0 ? rank : undefined}
+                    >
+                      {rank}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{r.name}</span>
+                        <RoleBadge role={r.role} />
+                      </span>
+                      {detail || r.outRound ? (
+                        <span className="text-[13px] text-[var(--mg-faint)]">
+                          {[detail, r.outRound ? `rôle révélé en semaine ${r.outRound}` : ""]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="shrink-0 text-right tabular-nums">
+                      <span className="text-[20px] text-[var(--mg-gold-hi)]">{score(r)}</span>
+                      <span className="block text-[11px] tracking-[0.14em] text-[var(--mg-faint)] uppercase">
+                        {withPoints ? "points" : "flair"}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        );
+      })}
     </section>
   );
 }

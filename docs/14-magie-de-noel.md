@@ -238,7 +238,10 @@ Déclenchement : la première page ouverte après l'heure, ou la route
 | Krampus    | Démasqué : la semaine où il est démasqué                                   | −2     |
 
 - **Pendant la partie**, chacun voit ses propres points, ligne par ligne, sur la page du jeu (« Vos points »). Un Père Noël ne voit pas encore le flair porté sur un joueur dont le rôle est caché : il lui dirait qui est Krampus. Ces points apparaissent à la révélation, et la page le dit.
-- **À la révélation**, le classement général remplace l'ancien tableau du flair : rang, rôle, détail (« 2 bons flairs, 1 Krampus démasqué »), total. Le mail de révélation donne le podium. Ex aequo : même rang.
+- **À la révélation**, le classement remplace l'ancien tableau du flair : rang, rôle, détail (« 2 bons flairs, 1 Krampus démasqué »), total. Le mail de révélation donne le podium. Ex aequo : même rang.
+- **Un classement par camp** (Pères Noël, puis Krampus), car les points des deux camps ne se comparent pas. Le camp est le rôle final.
+- **Bonus de stratégie des Krampus**, +1 chacun, posés par l'organisation à la révélation : fausse route (`decoy`, un Père Noël désigne le même innocent que le Krampus, la même semaine), couverture (`cover`, le Krampus désigne un autre Krampus démasqué cette semaine-là), fausse piste suivie (`trick`, un Père Noël désigne la semaine suivante un innocent nommé par sa fausse piste), coup d'intelligence (`wit`, au cas par cas).
+- `reveal[].lines` fige les lignes de points de chacun (corrections et bonus compris). Après la révélation, « Vos points » les lit à la place du calcul.
 - `magic_games.reveal` garde `points` et `detail` pour chaque joueur, à côté de `flair`.
 
 ## Ouverture avec le tirage

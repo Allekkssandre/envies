@@ -504,7 +504,7 @@ function Reveal({ view }: { view: MagicView }) {
       </div>
       <p className="m-0 text-[15px] text-[var(--mg-soft)]">
         {withPoints
-          ? "Voici le vrai rôle de chacun, et un classement par camp. Pères Noël : flair et démasquages. Krampus : camouflage, manigances et ruses."
+          ? "Voici le vrai rôle de chaque joueur. Chaque camp a son classement. Les Pères Noël marquent des points quand ils désignent ou démasquent un Krampus. Les Krampus marquent des points quand ils restent cachés et quand leurs ruses fonctionnent."
           : "Voici le vrai rôle de chacun. Le flair compte les fois où chacun a désigné un Krampus qui n'avait pas encore été démasqué."}
       </p>
       {camps.map(([role, title]) => {

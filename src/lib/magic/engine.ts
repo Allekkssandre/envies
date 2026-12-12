@@ -592,7 +592,12 @@ export function nightMagic(magic: number, hidden: number): number {
  * démasquer un Père Noël (erreur). Krampus : traverser une semaine sans être démasqué
  * (camouflage), être démasqué, faire démasquer un Père Noël (manigance).
  */
-export type PointKind = "flair" | "catch" | "wrong" | "camouflage" | "caught" | "scheme";
+/**
+ * `decoy`, `cover`, `trick` et `wit` : bonus de stratégie des Krampus, posés par l'organisation
+ * à la révélation (fausse route, couverture, fausse piste suivie, coup d'intelligence).
+ */
+export type PointKind =
+  "flair" | "catch" | "wrong" | "camouflage" | "caught" | "scheme" | "decoy" | "cover" | "trick" | "wit";
 
 export const POINTS: Record<PointKind, number> = {
   flair: 2,
@@ -601,6 +606,10 @@ export const POINTS: Record<PointKind, number> = {
   camouflage: 2,
   caught: -2,
   scheme: 2,
+  decoy: 1,
+  cover: 1,
+  trick: 1,
+  wit: 1,
 };
 
 export type PointLine = { kind: PointKind; round: number; points: number; target?: string };
@@ -648,4 +657,5 @@ export function playerPoints(
   return out;
 }
 
-export const pointTotal = (lines: readonly PointLine[]) => lines.reduce((sum, l) => sum + l.points, 0);
+export const pointTotal = (lines: readonly { points: number }[]) =>
+  lines.reduce((sum, l) => sum + l.points, 0);

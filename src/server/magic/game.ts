@@ -1629,6 +1629,9 @@ export async function buildMagicView(
   const myLines = (playerPoints(roster, history, sanctionedRounds(game)).get(me.id) ?? []).filter(
     (l) => revealed || me.role === "gr" || l.kind !== "flair" || (l.target && outIds.has(l.target)),
   );
+  // Après la révélation, les points figés au classement font foi (corrections et bonus compris).
+  const revealRows = revealed && Array.isArray(game.reveal) ? (game.reveal as unknown as RevealRow[]) : null;
+  const frozen = revealRows?.find((r) => r.id === me.id)?.lines ?? null;
   const flames = await ensureFlames(db, game, roster);
   const myFlame = flames.find((f) => f.holder === me.id) ?? null;
   // Un pouvoir par rôle : celui du rôle actuel, et pour mémoire celui de l'ancien rôle.
@@ -1721,19 +1724,18 @@ export async function buildMagicView(
     redemption,
     gazettes: (gazettes ?? []).map((g) => g.data as unknown as Gazette),
     points: {
-      total: pointTotal(myLines),
-      lines: myLines.map((l) => ({
-        kind: l.kind,
-        round: l.round,
-        points: l.points,
-        target: l.target ? (names.get(l.target) ?? null) : null,
-      })),
+      total: frozen ? pointTotal(frozen) : pointTotal(myLines),
+      lines:
+        frozen ??
+        myLines.map((l) => ({
+          kind: l.kind,
+          round: l.round,
+          points: l.points,
+          target: l.target ? (names.get(l.target) ?? null) : null,
+        })),
       pending: me.role === "pn" && !revealed,
     },
-    reveal:
-      game.status === "revealed" && Array.isArray(game.reveal)
-        ? (game.reveal as unknown as RevealRow[])
-        : null,
+    reveal: revealRows,
     backstage: revealed ? buildBackstage({ players: roster, names, flames, atouts }) : null,
   };
 }
@@ -2018,18 +2020,26 @@ export async function revealMagic(santaId: string): Promise<boolean> {
       roster.filter((r) => roleAt(r, round) === "gr" && inGameAt(r, round)).map((r) => r.id);
     const flairs = flair(history.map((h) => ({ votes: h.votes, hiddenKrampus: hiddenAt(h.round) })));
     const points = playerPoints(roster, history, sanctionedRounds(game));
+    const names = displayNames(roster);
     const rows: RevealRow[] = roster
       .map((r) => {
         const lines = points.get(r.id) ?? [];
         const detail: Partial<Record<PointKind, number>> = {};
         for (const l of lines) detail[l.kind] = (detail[l.kind] ?? 0) + 1;
         return {
+          id: r.id,
           name: `${r.firstName} ${r.lastName}`.trim(),
           role: r.role,
           outRound: r.outRound,
           flair: flairs.get(r.id) ?? 0,
           points: pointTotal(lines),
           detail,
+          lines: lines.map((l) => ({
+            kind: l.kind,
+            round: l.round,
+            points: l.points,
+            target: l.target ? (names.get(l.target) ?? null) : null,
+          })),
         };
       })
       .sort((a, b) => b.points - a.points || b.flair - a.flair || a.name.localeCompare(b.name, "fr"));

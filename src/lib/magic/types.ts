@@ -92,6 +92,8 @@ export type MagicPlayer = {
 };
 
 export type RevealRow = {
+  /** Identifiant du joueur : retrouve ses lignes de points après la révélation. */
+  id?: string;
   name: string;
   role: Role;
   outRound: number | null;
@@ -100,6 +102,8 @@ export type RevealRow = {
   points?: number;
   /** Nombre de fois où chaque ligne du barème a joué. */
   detail?: Partial<Record<PointKind, number>>;
+  /** Lignes de points figées à la révélation (corrections et bonus compris). */
+  lines?: PointLineView[];
 };
 
 /** Une ligne de points, vue par le joueur concerné. */

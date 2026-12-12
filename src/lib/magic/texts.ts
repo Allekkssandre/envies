@@ -304,6 +304,10 @@ export const POINT_LABEL: Record<PointKind, string> = {
   camouflage: "Camouflage",
   caught: "Démasqué",
   scheme: "Manigance réussie",
+  decoy: "Fausse route",
+  cover: "Couverture",
+  trick: "Fausse piste suivie",
+  wit: "Coup d'intelligence",
 };
 
 /** Le barème, ligne par ligne, pour un rôle. */
@@ -340,6 +344,10 @@ export function pointDetailText(detail: Partial<Record<PointKind, number>>): str
     ["wrong", "erreur", "erreurs"],
     ["camouflage", "semaine camouflée", "semaines camouflées"],
     ["scheme", "manigance réussie", "manigances réussies"],
+    ["decoy", "fausse route", "fausses routes"],
+    ["cover", "couverture", "couvertures"],
+    ["trick", "fausse piste suivie", "fausses pistes suivies"],
+    ["wit", "coup d'intelligence", "coups d'intelligence"],
   ];
   return parts
     .filter(([k]) => detail[k])

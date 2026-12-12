@@ -24,7 +24,7 @@ import { FLAME_STATE_LABEL } from "@/lib/magic/backstage";
 import { AtoutPanel, FlamePanel, NotebookPanel } from "./Extras";
 import { LoupeVotePanel } from "./LoupeVote";
 import { RedemptionPanel } from "./Redemption";
-import { RevealFilm } from "./RevealFilm";
+import { FilmPlayer } from "./FilmPlayer";
 import { TrialPanel } from "./Trial";
 import { Flourish, Garland, HollyPin } from "./Decor";
 import { GazetteCard } from "./GazetteCard";
@@ -38,7 +38,15 @@ const POLL_MS = 20_000;
 /** La Magie de Noël, vue d'un joueur : Magie, rôle, suspect de la semaine, gazettes. */
 const noopSubscribe = () => () => {};
 
-export function MagicGame({ token, initial }: { token: string; initial: MagicView }) {
+export function MagicGame({
+  token,
+  initial,
+  filmUrl = null,
+}: {
+  token: string;
+  initial: MagicView;
+  filmUrl?: string | null;
+}) {
   const [view, setView] = useState(initial);
   const [pending, startTransition] = useTransition();
   const [flipped, flip] = useFlipped(`mg-card:${token.slice(0, 12)}`);
@@ -100,7 +108,7 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
   const [replay, setReplay] = useState(false);
   const [closed, setClosed] = useState(false);
   const revealed = view.status === "revealed" && Boolean(view.reveal);
-  const film = replay || (revealed && !seen && !closed);
+  const film = Boolean(filmUrl) && (replay || (revealed && !seen && !closed));
   const setFilm = (open: boolean) => setReplay(open);
   const closeFilm = useCallback(() => {
     try {
@@ -114,7 +122,7 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
 
   return (
     <div className="relative flex flex-col gap-8 sm:gap-10">
-      {film ? <RevealFilm view={view} onClose={closeFilm} /> : null}
+      {film && filmUrl ? <FilmPlayer src={filmUrl} onClose={closeFilm} /> : null}
       <header className="flex flex-col gap-3">
         <Link href={`/lutins/moi/${token}`} className="mg-btn-ghost -ml-3 self-start no-underline">
           <ArrowLeft aria-hidden="true" size={18} strokeWidth={1.7} />
@@ -149,7 +157,7 @@ export function MagicGame({ token, initial }: { token: string; initial: MagicVie
         </div>
 
         <div className="flex flex-col gap-10">
-          {revealed ? (
+          {revealed && filmUrl ? (
             <button type="button" className="mg-btn self-start" onClick={() => setFilm(true)}>
               Revoir le film de la révélation
             </button>

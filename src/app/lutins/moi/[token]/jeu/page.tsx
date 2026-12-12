@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { MagicGame } from "@/components/magic/MagicGame";
 import "@/components/magic/magic.css";
 import { advanceMagic, buildMagicView } from "@/server/magic/game";
+import { revealFilmUrl } from "@/server/magic/film";
 import { traceAccess } from "@/server/santa/trace";
 import { loadLutinContext } from "@/server/santa/db";
 import { script } from "@/app/fonts";
@@ -61,5 +62,6 @@ async function Game({ params }: Pick<PageProps<"/lutins/moi/[token]/jeu">, "para
       </div>
     );
   }
-  return <MagicGame token={token} initial={view} />;
+  const filmUrl = ctx && view.status === "revealed" ? await revealFilmUrl(ctx.santa.id) : null;
+  return <MagicGame token={token} initial={view} filmUrl={filmUrl} />;
 }

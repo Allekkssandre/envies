@@ -22,7 +22,7 @@ const escape = (s: string) =>
 
 const NO_LINK = "Ouvrez le lien reçu pour le Secret Santa : le jeu vous attend en haut de la page.";
 
-type Block = { kind: "p" | "clue" | "small"; text: string; label?: string };
+type Block = { kind: "p" | "clue" | "small" | "list"; text: string; label?: string; items?: string[] };
 
 function layout(opts: {
   to: string;
@@ -37,7 +37,14 @@ function layout(opts: {
   const text = [
     `Bonjour ${opts.toName},`,
     "",
-    ...opts.blocks.flatMap((b) => [b.kind === "clue" ? `${b.label ?? "Indice"} : ${b.text}` : b.text, ""]),
+    ...opts.blocks.flatMap((b) => [
+      b.kind === "clue"
+        ? `${b.label ?? "Indice"} : ${b.text}`
+        : b.kind === "list"
+          ? [b.text, ...(b.items ?? []).map((i) => `- ${i}`)].join("\n")
+          : b.text,
+      "",
+    ]),
     opts.url ? `${opts.cta} : ${opts.url}` : NO_LINK,
     "",
     "Ce lien est personnel. Ne le transférez pas.",
@@ -46,9 +53,11 @@ function layout(opts: {
     .map((b) =>
       b.kind === "clue"
         ? `<p style="margin:0 0 18px;padding:14px 18px;border:1px solid #6B5A2E;border-radius:14px;background:#1A2740;color:#F3D9A0;font-size:16px;line-height:1.5"><span style="display:block;font-family:Arial,sans-serif;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#C9A55C;margin-bottom:4px">${escape(b.label ?? "Indice")}</span>${escape(b.text)}</p>`
-        : b.kind === "small"
-          ? `<p style="margin:0 0 14px;font-family:Arial,sans-serif;font-size:13px;line-height:1.5;color:#A9B4C8">${escape(b.text)}</p>`
-          : `<p style="margin:0 0 14px;font-size:17px;line-height:1.55;color:#EEF1F7">${escape(b.text)}</p>`,
+        : b.kind === "list"
+          ? `<p style="margin:0 0 8px;font-size:17px;line-height:1.55;color:#EEF1F7">${escape(b.text)}</p><ul style="margin:0 0 16px;padding-left:22px;font-size:17px;line-height:1.55;color:#EEF1F7">${(b.items ?? []).map((i) => `<li style="margin:0 0 6px">${escape(i)}</li>`).join("")}</ul>`
+          : b.kind === "small"
+            ? `<p style="margin:0 0 14px;font-family:Arial,sans-serif;font-size:13px;line-height:1.5;color:#A9B4C8">${escape(b.text)}</p>`
+            : `<p style="margin:0 0 14px;font-size:17px;line-height:1.55;color:#EEF1F7">${escape(b.text)}</p>`,
     )
     .join("");
   const cta = opts.url
@@ -459,5 +468,84 @@ export function storyMail(
     ],
     url: c.url,
     cta: c.cta,
+  });
+}
+
+/** Le dernier soir : des idées pour chaque camp, sans effet sur les points. */
+export function lastFlameMail(
+  to: string,
+  firstName: string,
+  c: { title: string; url: string | null; role: Role },
+): Mail {
+  const pn = c.role === "pn";
+  return layout({
+    to,
+    toName: firstName,
+    subject: pn
+      ? "La Magie de Noël : une dernière mission pour les Pères Noël"
+      : "La Magie de Noël : une dernière chance pour les Krampus",
+    kicker: c.title,
+    heading: pn ? "La flamme a besoin de vous" : "La flamme vacille encore",
+    blocks: pn
+      ? [
+          {
+            kind: "p",
+            text: "La partie est finie, mais la Magie de Noël est encore fragile. Elle a fini à un seul point. Aujourd'hui, pendant le Secret Santa, vous pouvez la faire grandir.",
+          },
+          {
+            kind: "list",
+            text: "Voici quelques idées :",
+            items: [
+              "Servez à boire à quelqu'un avant qu'il le demande.",
+              "Aidez en cuisine, ou débarrassez la table sans attendre qu'on vous le demande.",
+              "Faites un vrai compliment à chaque personne de votre table.",
+              "Prenez une photo de groupe.",
+              "Levez votre verre pour remercier la personne qui vous reçoit.",
+              "Racontez un bon souvenir de Noël.",
+              "Réparez sans bruit ce que les Krampus dérangent.",
+            ],
+          },
+          { kind: "p", text: "Ce ne sont que des suggestions. À vous d'être inventifs." },
+          {
+            kind: "p",
+            text: "Les Krampus ont reçu un autre mail. Ils vont sans doute essayer de gâcher la fête. Ouvrez l'œil, mais restez discrets.",
+          },
+          {
+            kind: "small",
+            text: "Ces actions ne donnent pas de points. Le classement de la partie ne change pas.",
+          },
+        ]
+      : [
+          {
+            kind: "p",
+            text: "Les Pères Noël ont gagné, mais la Magie de Noël a fini à un seul point. Une petite flamme brûle encore. Aujourd'hui, pendant le Secret Santa, vous pouvez la faire trembler.",
+          },
+          {
+            kind: "list",
+            text: "Voici quelques idées de sabotage :",
+            items: [
+              "Cachez un objet indispensable sur le moment.",
+              "Remplacez un cadeau par des clémentines.",
+              "Accusez un Père Noël d'être un Krampus, avec des preuves inventées.",
+              "Glissez dans la poche d'un Père Noël un mot qui dit : « Je sais ce que tu as fait. »",
+              "Inventez une nouvelle règle pour l'ouverture des cadeaux, et faites-la respecter.",
+              "Faites une grimace sur chaque photo de groupe.",
+            ],
+          },
+          {
+            kind: "p",
+            text: "Ce ne sont que des suggestions. À vous d'être inventifs. Restez discrets, et ne faites de mal à personne.",
+          },
+          {
+            kind: "p",
+            text: "Les Pères Noël ont reçu un autre mail. Ils vont sans doute vous surveiller. Ne vous faites pas prendre.",
+          },
+          {
+            kind: "small",
+            text: "Ces sabotages ne donnent pas de points. Le classement de la partie ne change pas. Remettez tout en place avant la fin de la soirée, vrais cadeaux compris.",
+          },
+        ],
+    url: c.url,
+    cta: "Ouvrir ma page du jeu",
   });
 }

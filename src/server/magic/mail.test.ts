@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { blizzardMail, loupeResultMail, reminderMail, storyMail, trialReportMail } = await import("./mail");
+const { blizzardMail, lastFlameMail, loupeResultMail, reminderMail, storyMail, trialReportMail } =
+  await import("./mail");
 
 const base = {
   title: "Secret Santa",
@@ -146,5 +147,23 @@ describe("storyMail", () => {
     expect(mail.text).toContain("Premier.");
     expect(mail.text).toContain("Fin des désignations : vendredi 11 décembre à 21:25");
     expect(mail.html).toContain('href="https://exemple.fr/lutins/moi/abc/jeu"');
+  });
+});
+
+describe("lastFlameMail", () => {
+  it("donne des idées aux Pères Noël, en liste, sans promettre de points", () => {
+    const mail = lastFlameMail("lou@exemple.fr", "Lou", { ...base, role: "pn" });
+    expect(mail.subject).toBe("La Magie de Noël : une dernière mission pour les Pères Noël");
+    expect(mail.text).toContain("- Prenez une photo de groupe.");
+    expect(mail.html).toContain("<li");
+    expect(mail.text).toContain("Ce ne sont que des suggestions. À vous d'être inventifs.");
+    expect(mail.text).toContain("Ces actions ne donnent pas de points.");
+  });
+
+  it("donne aux Krampus des idées de sabotage", () => {
+    const mail = lastFlameMail("lou@exemple.fr", "Lou", { ...base, role: "gr" });
+    expect(mail.subject).toBe("La Magie de Noël : une dernière chance pour les Krampus");
+    expect(mail.text).toContain("- Remplacez un cadeau par des clémentines.");
+    expect(mail.text).toContain("vrais cadeaux compris");
   });
 });

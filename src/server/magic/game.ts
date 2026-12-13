@@ -86,6 +86,7 @@ import {
   gazetteMail,
   openingMail,
   reminderMail,
+  lastFlameMail,
   revealFilmMail,
   revealMail,
 } from "./mail";
@@ -957,6 +958,43 @@ export async function sendTrialReminder(
     else console.error("trial reminder", p.id, result.error);
   }
   return { sent: sentTo.length, names: sentTo };
+}
+
+/**
+ * Le dernier soir, après la révélation : un mail par camp, avec des idées sans effet sur les
+ * points. Déclenché par l'organisation avec une clé à usage unique, comme le rappel de l'épreuve.
+ */
+export async function sendLastFlame(
+  santaId: string,
+  key: string,
+): Promise<{ sent: { pn: string[]; gr: string[] } } | { skipped: string }> {
+  const db = getServiceDb();
+  const game = await loadGame(db, santaId);
+  if (!game || game.status !== "revealed") return { skipped: "partie non révélée" };
+  const hash = createHash("sha256").update(key).digest("hex");
+  if (!game.announce_key_hash || game.announce_key_hash !== hash) return { skipped: "clé refusée" };
+  const { data: claimed } = await db
+    .from("magic_games")
+    .update({ announce_key_hash: null })
+    .eq("santa_id", santaId)
+    .eq("announce_key_hash", hash)
+    .select("santa_id");
+  if (!claimed?.length) return { skipped: "clé refusée" };
+  const [roster, { data: santa }] = await Promise.all([
+    loadRoster(db, santaId),
+    db.from("santas").select("title").eq("id", santaId).maybeSingle(),
+  ]);
+  if (!santa) return { skipped: "secret santa introuvable" };
+  const names = displayNames(roster);
+  const sent = { pn: [] as string[], gr: [] as string[] };
+  for (const p of roster) {
+    const result = await sendMail(
+      lastFlameMail(p.email, p.firstName, { title: santa.title, url: personalUrl(santaId, p), role: p.role }),
+    );
+    if (result.ok) sent[p.role].push(names.get(p.id)!);
+    else console.error("last flame", p.id, result.error);
+  }
+  return { sent };
 }
 
 // ---------------------------------------------------------------------------

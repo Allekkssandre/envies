@@ -14,6 +14,154 @@ export type Database = {
   }
   public: {
     Tables: {
+      birthday_book_secrets: {
+        Row: {
+          auth_version: number
+          book_id: string
+          edit_key: string
+          password_hash: string
+        }
+        Insert: {
+          auth_version?: number
+          book_id: string
+          edit_key: string
+          password_hash: string
+        }
+        Update: {
+          auth_version?: number
+          book_id?: string
+          edit_key?: string
+          password_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "birthday_book_secrets_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: true
+            referencedRelation: "birthday_books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      birthday_books: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          owner_name: string
+          reminders: boolean
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          owner_name: string
+          reminders?: boolean
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          owner_name?: string
+          reminders?: boolean
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      birthday_mails: {
+        Row: {
+          book_id: string
+          created_at: string
+          error: string | null
+          kinds: string
+          sent_on: string
+        }
+        Insert: {
+          book_id: string
+          created_at?: string
+          error?: string | null
+          kinds: string
+          sent_on: string
+        }
+        Update: {
+          book_id?: string
+          created_at?: string
+          error?: string | null
+          kinds?: string
+          sent_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "birthday_mails_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "birthday_books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      birthdays: {
+        Row: {
+          book_id: string
+          created_at: string
+          day: number
+          deleted_at: string | null
+          id: string
+          list_id: string | null
+          month: number
+          name: string
+          note: string | null
+          updated_at: string
+          year: number | null
+        }
+        Insert: {
+          book_id: string
+          created_at?: string
+          day: number
+          deleted_at?: string | null
+          id?: string
+          list_id?: string | null
+          month: number
+          name: string
+          note?: string | null
+          updated_at?: string
+          year?: number | null
+        }
+        Update: {
+          book_id?: string
+          created_at?: string
+          day?: number
+          deleted_at?: string | null
+          id?: string
+          list_id?: string | null
+          month?: number
+          name?: string
+          note?: string | null
+          updated_at?: string
+          year?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "birthdays_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "birthday_books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "birthdays_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       categories: {
         Row: {
           created_at: string

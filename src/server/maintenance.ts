@@ -54,6 +54,17 @@ export async function purgeDeletedItems(db: Db, now = Date.now()) {
   return { items: purged.length, files };
 }
 
+/** Anniversaires supprimés depuis plus de 30 jours (docs/15-anniversaires.md). */
+export async function purgeDeletedBirthdays(db: Db, now = Date.now()) {
+  const { data, error } = await db
+    .from("birthdays")
+    .delete()
+    .lt("deleted_at", iso(now - PURGE_AFTER_DAYS * DAY_MS))
+    .select("id");
+  if (error) throw new Error(error.message);
+  return { birthdays: data?.length ?? 0 };
+}
+
 /** 2. Listes supprimées depuis plus de 30 jours : fichiers de tous leurs articles, puis la liste. */
 export async function purgeDeletedLists(db: Db, now = Date.now()) {
   const { data, error } = await db
@@ -195,6 +206,13 @@ export async function buildBackup(db: Db, now = Date.now()) {
   const redirects = ofLiveList(
     await readAll((a, b) => db.from("list_redirects").select("*").order("old_slug").range(a, b)),
   );
+  // Carnets d'anniversaires, sans leurs secrets (mot de passe, lien secret).
+  const birthdayBooks = await readAll((a, b) =>
+    db.from("birthday_books").select("*").order("id").range(a, b),
+  );
+  const birthdays = await readAll((a, b) =>
+    db.from("birthdays").select("*").is("deleted_at", null).order("id").range(a, b),
+  );
   return {
     version: 1,
     createdAt: iso(now),
@@ -204,6 +222,8 @@ export async function buildBackup(db: Db, now = Date.now()) {
     items,
     itemTags,
     redirects,
+    birthdayBooks,
+    birthdays,
   };
 }
 
@@ -260,6 +280,7 @@ export async function runDaily(db: Db, { now = Date.now(), backup = false } = {}
   const steps: [string, () => Promise<unknown>][] = [
     ["items", () => purgeDeletedItems(db, now)],
     ["lists", () => purgeDeletedLists(db, now)],
+    ["birthdays", () => purgeDeletedBirthdays(db, now)],
     ["pending", () => settleStalePending(db, now)],
     ["incomplete", () => retryIncomplete(db, now)],
     ["rateLimits", () => purgeRateLimits(db, now)],

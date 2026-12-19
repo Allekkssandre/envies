@@ -3,6 +3,7 @@
   "regions": ["cdg1"],
   "crons": [
     { "path": "/api/cron/daily", "schedule": "17 4 * * *" },
+    { "path": "/api/cron/anniversaires", "schedule": "7 6 * * *" },
     { "path": "/api/organisation/bilan-epreuve", "schedule": "0 20 10 12 *" }
   ]
 }

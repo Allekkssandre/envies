@@ -8,7 +8,15 @@ import nodemailer, { type Transporter } from "nodemailer";
 // transactionnelle de Brevo (BREVO_API_KEY, SANTA_MAIL_FROM).
 // Tests : SANTA_MAIL_DIR, chaque mail écrit en JSON dans ce dossier (jamais sur Vercel).
 
-export type Mail = { to: string; toName: string; subject: string; text: string; html: string };
+export type Mail = {
+  to: string;
+  toName: string;
+  subject: string;
+  text: string;
+  html: string;
+  /** Nom affiché de l'expéditeur. Par défaut « Secret Santa ». */
+  fromName?: string;
+};
 export type MailResult = { ok: true } | { ok: false; error: string };
 
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
@@ -53,7 +61,7 @@ function gmailTransport(account: { user: string; pass: string }): Transporter {
 
 async function sendGmail(account: { user: string; pass: string }, mail: Mail): Promise<MailResult> {
   const message = {
-    from: { name: senderName(), address: account.user },
+    from: { name: mail.fromName ?? senderName(), address: account.user },
     replyTo: process.env.SANTA_MAIL_REPLY_TO || account.user,
     to: { name: mail.toName, address: mail.to },
     subject: mail.subject,
@@ -94,7 +102,7 @@ export async function sendMail(mail: Mail): Promise<MailResult> {
       method: "POST",
       headers: { "api-key": apiKey, "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({
-        sender: { email: from, name: senderName() },
+        sender: { email: from, name: mail.fromName ?? senderName() },
         replyTo: { email: process.env.SANTA_MAIL_REPLY_TO || from },
         to: [{ email: mail.to, name: mail.toName }],
         subject: mail.subject,

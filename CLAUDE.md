@@ -20,6 +20,7 @@ Tu pars de ce dossier pour coder l'application de bout en bout. Le design est fi
 12. `docs/12-textes.md` : tous les textes de l'interface. Ne réécris pas les textes, prends-les ici.
 13. `docs/13-secret-santa.md` : la sous-section Secret Santa (`/lutins`), tirage, secret, mails, textes.
 14. `docs/14-magie-de-noel.md` : le jeu à rôles cachés du Secret Santa (règles, équilibre, mails, technique, design propre au jeu).
+15. `docs/15-anniversaires.md` : le carnet d'anniversaires (`/anniversaires`), saisie en une ligne, rappels par mail, cron.
 
 Maquettes :
 

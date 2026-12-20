@@ -1,4 +1,4 @@
-import { Gift, Plus } from "lucide-react";
+import { Cake, Gift, Plus } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -21,6 +21,10 @@ export default function HomePage() {
         <Foliage className="top-[30px] left-[4%] hidden h-[640px] w-[380px] -scale-x-100 opacity-50 lg:block" />
         <div className="relative mx-auto flex h-full max-w-[1320px] flex-col px-4 sm:px-12">
           <div className="flex h-[60px] items-center justify-end gap-2.5 sm:h-24">
+            <Link href="/anniversaires" className={buttonClasses("glass", 46, "max-sm:h-11 max-sm:px-4")}>
+              <Cake aria-hidden="true" />
+              Anniversaires
+            </Link>
             <Link href="/lutins" className={buttonClasses("glass", 46, "max-sm:h-11 max-sm:px-4")}>
               <Gift aria-hidden="true" />
               Secret Santa
